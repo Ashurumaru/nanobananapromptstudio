@@ -12,7 +12,7 @@
     "setup:web": "npm --prefix web ci",
     "build": "npm --prefix web run build",
     "check": "node --check server/index.mjs && npm test",
-    "test": "node --test server/*.test.mjs"
+    "test": "node --test server/*.test.mjs prompt-engine/*.test.mjs"
   },
   "dependencies": {
     "express": "^5.3.0",
