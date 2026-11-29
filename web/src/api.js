@@ -33,8 +33,13 @@ const messagePath = (id, message) => chatPath(id) + '/messages/' + encodeURIComp
 
 export const api = {
   health: () => request('/health'),
-  chats: () => request('/chats'),
+  chats: (query = '') => request('/chats?' + new URLSearchParams({ q: query })),
   chat: id => request(chatPath(id)),
+  manageChat: (id, patch) => request(chatPath(id), json('PATCH', patch)),
+  deleteChat: id => request(chatPath(id), json('DELETE', { confirm: id })),
+  settings: () => request('/settings'),
+  updateSettings: patch => request('/settings', json('PATCH', patch)),
+  resetSettings: () => request('/settings', { method: 'DELETE' }),
   create: key => request('/chats', repeatable(json('POST', {}), key)),
   upload(id, files, key) {
     const body = new FormData()

@@ -1,0 +1,50 @@
+.studio-navigation, .studio-chat-list { min-width: 0; }
+.studio-navigation { grid-column: 1 / -1; padding: .55rem; }
+.studio-navigation [hidden] { display: none; }
+.studio-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.studio-navigation, .studio-settings, .studio-confirm {
+  color: var(--studio-ink, #242421);
+  background: var(--studio-paper, #efeee4);
+  font-family: var(--studio-sans, sans-serif);
+}
+.studio-controls button, .studio-chat-title, .studio-settings button {
+  padding: .42rem .65rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--studio-border, #77746b);
+  border-radius: .2rem;
+}
+.studio-controls button[aria-current], .studio-chat-title[aria-current] {
+  background: var(--studio-accent, #555640);
+  color: var(--studio-active-text, #fff);
+}
+:is(.studio-navigation, .studio-settings, .studio-confirm) :focus-visible {
+  outline: 2px solid var(--studio-focus, #ad7529);
+  outline-offset: 2px;
+}
+.studio-chat-list { padding-block: .8rem; }
+.studio-chat-list label { display: block; }
+.studio-chat-list input[type=search], .studio-chat-list input:not([type]) {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+}
+.studio-chat-list ul { list-style: none; margin: .75rem 0; padding: 0; }
+.studio-chat-list li { border-top: 1px solid var(--studio-border, #77746b); padding-block: .65rem; }
+.studio-chat-title {
+  display: block;
+  max-width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+  font-family: var(--studio-serif, Georgia, serif);
+}
+.studio-chat-list time { color: var(--studio-muted, #666458); font-size: .85rem; }
+.studio-chat-list li .studio-controls { margin-top: .4rem; }
+.studio-confirm { max-width: min(32rem, 90vw); overflow-wrap: anywhere; border: 1px solid var(--studio-border, #77746b); }
+.studio-confirm::backdrop { background: color-mix(in srgb, var(--studio-dark, #252521) 70%, transparent); }
+[data-studio-theme="dark"] :is(.studio-navigation, .studio-settings, .studio-confirm) {
+  color-scheme: dark;
+  --studio-paper: #242421;
+  --studio-ink: #edebdf;
+  --studio-muted: #c0bcaa;
+}

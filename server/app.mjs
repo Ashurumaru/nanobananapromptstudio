@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { createHash, randomUUID } from 'node:crypto';
 import { buildPackage, createRefinements, inspectPackage, StudioFeatureError } from './studio-features.mjs';
 import { join } from 'node:path';
+import { registerPreferences } from './preferences.mjs';
 
 const MAX_FILES = 12;
 const MAX_FILE = 10 * 1024 * 1024;
@@ -69,8 +70,8 @@ function now() {
   return new Date().toISOString();
 }
 
-function summary({ id, title, createdAt, updatedAt }) {
-  return { id, title, createdAt, updatedAt };
+function summary({ id, title, createdAt, updatedAt, pinned = false, archived = false }) {
+  return { id, title, createdAt, updatedAt, pinned, archived };
 }
 
 function findAssistant(chat, id) {
@@ -189,7 +190,9 @@ export function createApp({ store, codex, engine, webDirectory }) {
     if (!chat) missing('Чат не найден.');
     return chat;
   };
-  const save = (chat, files, operation) => store.save({ ...chat, updatedAt: now() }, files, operation);
+  const save = (chat, files, operation) => {
+    if (!store.save({ ...chat, updatedAt: now() }, files, operation)) missing('Чат не найден.');
+  };
   const operation = (req, scope, payload) => {
     const key = req.get('Idempotency-Key');
     if (key === undefined) return {};
@@ -247,9 +250,15 @@ export function createApp({ store, codex, engine, webDirectory }) {
     },
   });
 
-  app.get('/api/health', async (req, res) => res.json({ ok: true, codex: await codex.status() }));
+  registerPreferences(app, { store, invalid });
   app.get('/api/chats', (req, res) => {
-    res.json({ chats: store.all().map(summary).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
+    const query = (typeof req.query.q === 'string' ? req.query.q : '').trim().toLocaleLowerCase('ru');
+    const matches = value => value?.toLocaleLowerCase('ru').includes(query);
+    const chats = store.all()
+      .filter(chat => !query || matches(chat.title) || chat.messages.some(message => message.role === 'user' && matches(message.text)))
+      .map(summary)
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+    res.json({ chats });
   });
   app.post('/api/chats', (req, res) => {
     const title = req.body?.title === undefined ? 'Новый чат' : plainText(req.body.title, 160, 'название').trim();
@@ -261,10 +270,21 @@ export function createApp({ store, codex, engine, webDirectory }) {
   });
   app.get('/api/chats/:id', (req, res) => reply(res, req.params.id));
   app.patch('/api/chats/:id', (req, res) => {
-    const chat = getChat(req.params.id);
-    chat.title = plainText(req.body?.title, 160, 'название').trim();
-    save(chat);
-    reply(res, chat.id);
+    const patch = {};
+    if (Object.hasOwn(req.body ?? {}, 'title')) patch.title = plainText(req.body.title, 160, 'название').trim();
+    for (const field of ['pinned', 'archived']) {
+      if (!Object.hasOwn(req.body ?? {}, field)) continue;
+      if (typeof req.body[field] !== 'boolean') invalid('Недопустимое состояние чата.');
+      patch[field] = req.body[field];
+    }
+    if (!Object.keys(patch).length) invalid('Укажите изменение чата.');
+    if (!store.manage(req.params.id, patch)) missing('Чат не найден.');
+    reply(res, req.params.id);
+  });
+  app.delete('/api/chats/:id', (req, res) => {
+    if (req.body?.confirm !== req.params.id) invalid('Подтвердите удаление выбранного чата.');
+    if (!store.remove(req.params.id)) missing('Чат не найден.');
+    res.json({ id: req.params.id });
   });
 
   app.post('/api/chats/:id/references', async (req, res) => {
@@ -304,8 +324,10 @@ export function createApp({ store, codex, engine, webDirectory }) {
       const bytes = references.reduce((sum, { id }) => sum + chat.references.find(ref => ref.id === id).bytes, 0);
       if (bytes > MAX_BATCH) throw new ApiError(413, 'BATCH_TOO_LARGE', 'Общий размер референсов превышает 40 МиБ.');
       const images = references.map(({ id }) => fileFor(store, chat, id));
+      const { format, detail } = store.settings();
       const instruction = engine.buildGenerationRequest({
         brief, previousPrompt, references: images.map(({ name }, index) => ({ name, role: references[index].role })),
+        ...(!base && (format !== 'natural' || detail !== 'balanced') ? { preferences: { format, detail } } : {}),
       });
       const result = await runCodex(codex, instruction, engine.generationSchema, images, validGeneration);
       const latest = getChat(chat.id);
