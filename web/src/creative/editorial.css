@@ -82,6 +82,11 @@
 .sidebar .studio-navigation button:hover:not(:disabled):not([aria-current]):not(:last-child) { background: #38303d; }
 .studio-settings-page { min-width: 0; }
 .studio-settings-page .studio-settings { max-width: 58rem; }
+.studio-settings-page select {
+  background: var(--studio-field);
+  color: var(--studio-ink);
+  border-color: var(--studio-border);
+}
 
 .studio-main {
   --gutter: clamp(27px, 4vw, 64px);
