@@ -1,0 +1,26 @@
+{
+  "name": "nano-banana-prompt-studio",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "server": "node server/index.mjs",
+    "dev": "concurrently -k \"npm run server\" \"npm --prefix web run dev\"",
+    "setup:web": "npm --prefix web ci",
+    "build": "npm --prefix web run build",
+    "check": "node --check server/index.mjs && npm test",
+    "test": "node --test server/*.test.mjs"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "fflate": "^0.8.2",
+    "multer": "^2.1.1",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
