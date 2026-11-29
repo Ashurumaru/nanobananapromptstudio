@@ -551,3 +551,86 @@ details:not(.chat-actions)[open] > summary::before { content: 'в€’'; }
     white-space: nowrap;
   }
 }
+
+/* A persistent index and an editorial working surface share the same page. */
+.studio-masthead {
+  padding-inline: clamp(16px, 3vw, 48px);
+  grid-template-columns: 1fr auto 1fr;
+}
+.studio-layout {
+  display: grid;
+  grid-template-columns: clamp(260px, 22vw, 315px) minmax(0, 1fr);
+  align-items: start;
+}
+.studio-sidebar {
+  position: sticky;
+  top: 0;
+  height: calc(100dvh - 66px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 16px 16px;
+  background: var(--surface);
+  border-inline-end: 1px solid var(--rule);
+}
+.studio-sidebar h2 { font: 400 1.65rem/1.1 var(--studio-serif); margin-bottom: 16px; }
+.studio-chat-list { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.studio-sidebar .chat-filters { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 10px; }
+.studio-sidebar .studio-new { justify-self: start; background: var(--wash); color: var(--studio-ink); }
+.studio-sidebar .chat-search { width: 100%; }
+.studio-sidebar .studio-segments { justify-self: start; }
+.chat-scroll { overflow: auto; overscroll-behavior: contain; padding: 4px; }
+.studio-sidebar .chat-rows > li { padding: 5px 6px; gap: 4px; align-items: center; }
+.studio-sidebar .studio-chat-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  padding: 6px;
+  min-height: 40px;
+  font: 600 .9rem/1.25 var(--studio-sans);
+}
+.studio-sidebar .chat-row-meta { font-size: .71rem; }
+.studio-sidebar .chat-actions summary { border-color: transparent; }
+.studio-sidebar .chat-actions[open] { grid-column: 1/-1; }
+.studio-sidebar .chat-actions[open] summary { margin-inline-start: auto; }
+.studio-sidebar .chat-actions-list { position: static; grid-template-columns: repeat(2,minmax(0,1fr)); min-width: 0; box-shadow: none; }
+.studio-sidebar .chat-actions-list button { padding: .4rem; font-size: .77rem; }
+.studio-sidebar form label, .studio-sidebar form input { width: 100%; }
+.studio-layout > main { min-width: 0; padding-inline: clamp(16px,3vw,42px); }
+.studio-main .workspace { border-radius: 0; border: 0; border-block: 1px solid var(--rule); }
+.studio-main:has(.studio-output) .workspace {
+  background: transparent;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  border-block-start: 0;
+  padding: 0 0 20px;
+}
+.studio-main .studio-output { border-radius: 0; border: 0; border-inline-start: 3px solid var(--mist); }
+.studio-main .prompt-text { min-height: 220px; }
+.studio-main .references { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.studio-main .reference .preview { aspect-ratio: 3 / 1; }
+.studio-main .studio-art { clip-path: ellipse(76% 75% at 77% 56%); }
+.studio-main .drop { border-radius: 0; border-inline-color: transparent; }
+.studio-main .generate { border-radius: 3px; }
+.studio-sidebar .chat-rows > li[data-current="true"] { border-inline-start: 3px solid var(--studio-focus); box-shadow: none; }
+
+@media (max-width: 840px) {
+  .studio-layout { display: block; }
+  .studio-sidebar { position: static; height: auto; padding: 10px 12px 6px; border-inline-end: 0; border-block-end: 1px solid var(--rule); }
+  .studio-sidebar h2 { margin-bottom: 6px; font-size: 1.15rem; }
+  .studio-sidebar .chat-filters { grid-template-columns: minmax(0,1fr) auto; margin-bottom: 2px; gap: 4px; }
+  .studio-sidebar .studio-new { grid-column: 2; grid-row: 1; }
+  .studio-sidebar .chat-search { grid-column: 1; grid-row: 1; }
+  .studio-sidebar .studio-segments { grid-column: 1/-1; }
+  .chat-scroll { max-height: 124px; }
+  .studio-sidebar .chat-row-meta time { display: none; }
+  .studio-layout > main { padding-inline: 12px; }
+}
+@media (max-width: 740px) {
+  .studio-masthead { grid-template-columns: minmax(0,1fr) auto; }
+  .studio-masthead .studio-tabs { display: flex; }
+  .studio-masthead .studio-tabs button { padding-inline: .3rem; font-size: .8rem; }
+  .studio-main:has(.studio-output) .workspace { grid-template-columns: minmax(0,1fr); }
+  .studio-main .studio-art { clip-path: ellipse(74% 86% at 65% 100%); }
+}

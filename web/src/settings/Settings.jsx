@@ -32,7 +32,7 @@ export function useStudioScreen() {
   useEffect(() => {
     try {
       const value = localStorage.getItem('studio-screen')
-      if (value === 'chats' || value === 'settings') update(value)
+      if (value === 'settings') update(value)
     } catch { /* optional browser storage */ }
   }, [])
   function setScreen(value) {

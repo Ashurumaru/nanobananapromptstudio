@@ -153,6 +153,7 @@ export function App() {
   const [screen, setScreen] = useStudioScreen()
   const preferences = useStudioSettings()
   const workspaceTitle = useRef(null)
+  const focusWorkspace = useRef(false)
   const generateHintId = useId()
 
   const [health, setHealth] = useState(null)
@@ -166,6 +167,11 @@ export function App() {
   const [listError, setListError] = useState('')
   useEffect(() => { setLang(preferences.settings.language) }, [preferences.settings.language])
   const [job, setJob] = useState('')
+  useLayoutEffect(() => {
+    if (job || screen !== 'editor' || !focusWorkspace.current) return
+    focusWorkspace.current = false
+    workspaceTitle.current?.focus({ preventScroll: true })
+  }, [active, job, screen])
   const lock = useRef(false)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -285,7 +291,7 @@ export function App() {
       select(id)
       setLang(preferences.settings.language)
       setScreen('editor')
-      requestAnimationFrame(() => workspaceTitle.current?.focus())
+      focusWorkspace.current = true
     })
   }
 
@@ -303,7 +309,7 @@ export function App() {
       accept(created)
       select(created.id)
       setScreen('editor')
-      requestAnimationFrame(() => workspaceTitle.current?.focus())
+      focusWorkspace.current = true
     })
   }
 
@@ -529,23 +535,23 @@ export function App() {
   return <div className="shell">
     <header className="studio-masthead">
       <StudioBrand />
-      <Navigation screen={screen} setScreen={setScreen} create={create} busy={Boolean(job) || loading} />
+      <Navigation screen={screen} setScreen={setScreen} />
       <div className="connection">
         <div role="status"><span aria-hidden="true" className={'dot' + (authorized ? ' ready' : '')} />{health ? (authorized ? 'Codex подключён' : 'Codex недоступен') : 'Проверяем Codex…'}</div>
         {health && !authorized && <button className="quiet" onClick={checkHealth}>Проверить снова</button>}
       </div>
     </header>
 
-    {screen === 'chats' && <main className="studio-subpage">
-          <h1>Чаты</h1>
-          {listError && <p role="alert">{listError}</p>}
-          <ChatList summaries={summaries} active={active} busy={Boolean(job)} loading={loading}
-            error={!error?.scope ? error?.message : undefined} retry={initialize} hasDraft={hasDraft}
-            open={open} manage={manage} remove={remove} />
-    </main>}
-
+    <div className="studio-layout">
+      <aside className="studio-sidebar" aria-labelledby="chat-history">
+        <h2 id="chat-history" tabIndex={-1}>История чатов</h2>
+        {listError && <p role="alert">{listError}</p>}
+        <ChatList summaries={summaries} active={active} busy={Boolean(job)} loading={loading}
+          error={!error?.scope ? error?.message : undefined} retry={initialize} hasDraft={hasDraft}
+          open={open} manage={manage} remove={remove} create={create} />
+      </aside>
     {screen === 'settings' && <main className="studio-subpage studio-settings-page">
-      <Settings preferences={preferences} health={health} checkHealth={checkHealth} openChats={() => setScreen('chats')} />
+      <Settings preferences={preferences} health={health} checkHealth={checkHealth} openChats={() => document.getElementById('chat-history')?.focus()} />
     </main>}
     <main hidden={screen !== 'editor'} className="studio-main" data-has-result={Boolean(result)}>
       <div className="workspace">
@@ -638,5 +644,6 @@ export function App() {
           <li key={message.id}><time dateTime={message.createdAt}>{date.format(new Date(message.createdAt))}</time><p>{message.text}</p></li>)}</ol>
       </details>}
     </main>
+    </div>
   </div>
 }
