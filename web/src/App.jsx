@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { api } from './api'
+import { api, studioFeatures } from './api'
+import { Refinement } from './features/Refinement'
+import { PackageTransfer } from './features/PackageTransfer'
 import { StudioBrand, EmptyPrompt, PromptSources } from './creative/Studio'
 
 const roles = ['персонаж', 'композиция', 'свет', 'стиль', 'фон']
@@ -395,36 +397,53 @@ export function App() {
         !window.confirm('Заменить несохранённый текст на другом языке переводом?')) return
     if (result.translationStale && result.sourceLang && lang !== result.sourceLang && !Object.hasOwn(edit, field) &&
         !window.confirm('Открыт устаревший перевод. Использовать его как источник и заменить актуальный текст?')) return
-    void run('Codex переводит промпт…', async () => {
-      const payload = { sourceLang: lang, text: value, revision }
-      const signature = JSON.stringify(['translate', active, result.id, payload])
-      const translated = await retry(signature, key => api.translate(active, result.id, payload, key))
-      accept(translated.chat)
-      clearEdits()
-      if (active === activeId.current) setLang(target)
-      setNotice('Перевод обновлён.')
-    })
+    void run('Codex переводит промпт…', () => translatePrompt(lang, value))
+  }
+
+  async function translatePrompt(sourceLang, text) {
+    const payload = { sourceLang, text, revision }
+    const signature = JSON.stringify(['translate', active, result.id, payload])
+    const translated = await retry(signature, key => api.translate(active, result.id, payload, key))
+    accept(translated.chat)
+    clearEdits()
+    if (active === activeId.current) setLang(sourceLang === 'en' ? 'ru' : 'en')
+    setNotice('Перевод обновлён.')
   }
 
   const activeId = useRef(active)
   activeId.current = active
 
-  function download() {
-    void run('Готовим ZIP…', async () => {
-      if (dirty) {
-        accept((await api.save(active, result.id, { ...edit, revision, sourceLang: lang })).chat)
-        clearEdits()
-        setNotice('Правки сохранены. Если скачивание не началось, повторите экспорт.')
-      }
-      const blob = await api.export(active, result.id)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'nano-banana-' + result.id + '.zip'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
-      setNotice('Скачивание началось.')
-    })
+  async function saveForTransfer() {
+    if (!dirty) return
+    accept((await api.save(active, result.id, { ...edit, revision, sourceLang: lang })).chat)
+    clearEdits()
+    setNotice('Правки сохранены.')
+  }
+
+  async function translateForTransfer(sourceLang) {
+    const target = sourceLang === 'en' ? 'ru' : 'en'
+    if (Object.hasOwn(edit, promptKey[target]) &&
+        !window.confirm('Заменить несохранённый текст переводом?')) return false
+    const text = edit[promptKey[sourceLang]] ?? result[promptKey[sourceLang]]
+    if (!text.trim()) throw new Error('Введите исходный текст для перевода.')
+    await translatePrompt(sourceLang, text)
+    return true
+  }
+
+  function downloadPackage(blob) {
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'nano-banana-' + result.id + '.zip'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setNotice('Скачивание началось.')
+  }
+
+  function acceptRefinement({ chat: updated, messageId }) {
+    accept(updated)
+    setSelections(previous => ({ ...previous, [updated.id]: messageId }))
+    setNotice('Уточнение сохранено.')
   }
 
   function recoverConflict() {
@@ -544,8 +563,17 @@ export function App() {
               <button disabled={!authorized || !value.trim() || Boolean(job)} onClick={translate}>
                 {lang === 'en' ? 'Перевести на русский' : 'Перевести на английский'}</button>
               <button disabled={!dirty || Boolean(job)} onClick={save}>Сохранить</button>
-              <button className="primary" disabled={Boolean(job)} onClick={download}>{dirty ? 'Сохранить и скачать ZIP' : 'Скачать ZIP'}</button>
             </div>
+            {dirty && <p>Сохраните изменения, чтобы уточнить эту версию.</p>}
+            <Refinement key={'refinement-' + editId} api={studioFeatures} chatId={active} base={result}
+              references={result.references.map(({ id, role }) => ({
+                id, role, name: chat.references.find(item => item.id === id)?.name ?? id,
+              }))}
+              versionLabel={'Промпт ' + (results.indexOf(result) + 1)}
+              disabled={!authorized || dirty || Boolean(job)} run={run} onApplied={acceptRefinement} />
+            <PackageTransfer key={'package-' + editId} api={studioFeatures} chatId={active} messageId={result.id}
+              disabled={Boolean(job)} dirty={dirty} canTranslate={authorized} run={run}
+              beforeInspect={saveForTransfer} onTranslate={translateForTransfer} onDownload={downloadPackage} />
             {result.assumptionsRu?.length > 0 && <details><summary>Что добавила модель</summary><ul>{result.assumptionsRu.map((item, index) =>
               <li key={index}>{item}</li>)}</ul></details>}
           </div> : <EmptyPrompt loading={loading} />}

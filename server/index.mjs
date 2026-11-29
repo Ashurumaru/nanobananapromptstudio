@@ -12,6 +12,11 @@ function launch() {
   try {
     const app = createApp({ store, codex: createCodex(), engine, webDirectory: resolve(root, 'web/dist') });
     const server = app.listen(4318, '127.0.0.1', () => console.log('http://127.0.0.1:4318'));
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      process.once(signal, () => {
+        if (server.listening) server.close(() => store.close());
+      });
+    }
     server.on('error', () => {
       console.error('Не удалось запустить локальный сервер на 127.0.0.1:4318.');
       process.exitCode = 1;

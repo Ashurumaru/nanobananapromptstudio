@@ -22,7 +22,7 @@ export function PromptSources({ result, messages }) {
 
   const saved = messages[index]
   const request = messages[index - 1]
-  const brief = request?.role === 'user' ? request.text?.trim() : ''
+  const brief = (saved.originalBrief ?? (request?.role === 'user' ? request.text : ''))?.trim()
   const excerpt = brief?.replace(/\s+/g, ' ')
   const characters = Array.from(excerpt ?? '')
   const idea = characters.length > 90 ? characters.slice(0, 89).join('').trimEnd() + '…' : excerpt

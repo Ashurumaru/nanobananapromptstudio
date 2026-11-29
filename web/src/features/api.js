@@ -1,4 +1,4 @@
-﻿export function createStudioFeatureApi(request) {
+export function createStudioFeatureApi(request) {
   const path = (chatId, messageId) =>
     '/chats/' + encodeURIComponent(chatId) + '/messages/' + encodeURIComponent(messageId)
 
@@ -9,8 +9,8 @@
   })
 
   return {
-    preview: (chatId, messageId, brief) =>
-      request(path(chatId, messageId) + '/refinement/preview', post({ brief })),
+    preview: (chatId, messageId, brief, baseRevision) =>
+      request(path(chatId, messageId) + '/refinement/preview', post({ brief, baseRevision })),
     apply: (chatId, messageId, previewId) =>
       request(path(chatId, messageId) + '/refinement/apply', post({ previewId })),
     inspect: (chatId, messageId) => request(path(chatId, messageId) + '/package'),

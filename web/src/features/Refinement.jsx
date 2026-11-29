@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import React, { useState } from 'react'
 
 function changedRange(before, after) {
   let start = 0
@@ -27,7 +27,7 @@ function Difference({ label, before, after }) {
   </section>
 }
 
-export function Refinement({ api, chatId, base, versionLabel, disabled, onApplied }) {
+export function Refinement({ api, chatId, base, references, versionLabel, disabled, run, onApplied }) {
   const [brief, setBrief] = useState(null)
   const [preview, setPreview] = useState(null)
   const [pending, setPending] = useState(false)
@@ -37,21 +37,28 @@ export function Refinement({ api, chatId, base, versionLabel, disabled, onApplie
   async function submit(event) {
     event.preventDefault()
     if (disabled || pending) return
-    setPending(true)
-    setError('')
-    try {
-      if (preview) {
-        const applied = await api.apply(chatId, base.id, preview.previewId)
-        close()
-        onApplied(applied)
-      } else {
-        setPreview(await api.preview(chatId, base.id, brief))
+    await run('Готовим уточнение…', async () => {
+      setPending(true)
+      setError('')
+      try {
+        if (preview) {
+          const applied = await api.apply(chatId, base.id, preview.previewId)
+          close()
+          onApplied(applied)
+        } else {
+          setPreview(await api.preview(chatId, base.id, brief, base.revision))
+        }
+      } catch (failure) {
+        if (failure.code === 'EDIT_CONFLICT') {
+          setPreview(null)
+          throw failure
+        }
+        if (failure.code === 'PREVIEW_EXPIRED') setPreview(null)
+        setError(failure.message)
+      } finally {
+        setPending(false)
       }
-    } catch (failure) {
-      setError(failure.message)
-    } finally {
-      setPending(false)
-    }
+    })
   }
 
   if (brief === null) {
@@ -59,6 +66,9 @@ export function Refinement({ api, chatId, base, versionLabel, disabled, onApplie
   }
   return <form onSubmit={submit} aria-label="Уточнение версии">
     <p>Основа — {versionLabel}</p>
+    {references.length > 0 && <ol aria-label="Референсы основы">
+      {references.map(({ id, name, role }) => <li key={id}>{name} — {role || 'роль не задана'}</li>)}
+    </ol>}
     <label>Что изменить
       <textarea value={brief} maxLength={2000} disabled={disabled || pending || Boolean(preview)}
         onChange={event => setBrief(event.target.value)} />

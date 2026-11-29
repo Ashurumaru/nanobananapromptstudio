@@ -18,7 +18,7 @@ async function fixture(t) {
   const bytes = await sharp({ create: { width: 2, height: 2, channels: 3, background: 'blue' } }).png().toBuffer();
   const version = (id, references) => ({
     id, role: 'assistant', promptEn: 'Cold light. Text: ' + copy, promptRu: 'Холодный свет. Текст: ' + copy,
-    assumptionsRu: [], translationStale: false, references,
+    assumptionsRu: [], translationStale: false, revision: 0, references,
   });
   const v1 = version('v1', [{ id: 'b', role: 'стиль' }, { id: 'a', role: 'композиция' }]);
   const v2 = version('v2', [{ id: 'c', role: 'свет' }]);
@@ -42,7 +42,7 @@ test('refinement uses selected version, previews without writes and commits one 
       return result;
     },
     generate: async ({ brief, base, images }) => {
-      assert.equal(base.id, 'v1');
+      assert.ok(base.id === 'v1' || base.baseMessageId === 'v1');
       assert.deepEqual(images.map(({ name, role }) => [name, role]), [['b.png', 'стиль'], ['a.png', 'композиция']]);
       assert.deepEqual(images[0].bytes, bytes);
       const instruction = buildGenerationRequest({ brief, previousPrompt: base, references: images });
@@ -56,9 +56,9 @@ test('refinement uses selected version, previews without writes and commits one 
     },
   };
   const service = createRefinements(options);
-  await service.preview(chat.id, v1.id, 'Теплее свет');
+  await service.preview(chat.id, v1.id, 'Теплее свет', 0);
   assert.deepEqual(store.get(chat.id), chat);
-  const preview = await service.preview(chat.id, v1.id, 'Теплее свет');
+  const preview = await service.preview(chat.id, v1.id, 'Теплее свет', 0);
   assert.equal(preview.before.promptEn, v1.promptEn);
   assert.ok(preview.promptEn.endsWith(copy) && preview.promptRu.endsWith(copy));
   const { messageId } = service.apply(chat.id, v1.id, preview.previewId);
@@ -72,9 +72,17 @@ test('refinement uses selected version, previews without writes and commits one 
   assert.equal(child.originalBrief, chat.messages[0].text);
   assert.deepEqual(child.references, v1.references);
 
-  const stale = await service.preview(chat.id, v1.id, 'Теплее свет');
-  saved.messages[1].revision = 1;
-  store.save(saved);
+  const withoutUserMessage = store.get(chat.id);
+  withoutUserMessage.messages.splice(-2, 1);
+  store.save(withoutUserMessage);
+  const nextPreview = await service.preview(chat.id, child.id, 'Ещё теплее', 0);
+  service.apply(chat.id, child.id, nextPreview.previewId);
+  assert.equal(store.get(chat.id).messages.at(-1).originalBrief, chat.messages[0].text);
+
+  const stale = await service.preview(chat.id, v1.id, 'Теплее свет', 0);
+  const concurrent = store.get(chat.id);
+  concurrent.messages[1].revision = 1;
+  store.save(concurrent);
   assert.throws(() => service.apply(chat.id, v1.id, stale.previewId), { code: 'EDIT_CONFLICT' });
 });
 

@@ -1,4 +1,4 @@
-﻿import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { strToU8, zipSync } from 'fflate';
 
 export class StudioFeatureError extends Error {
@@ -13,7 +13,7 @@ const fail = (status, code, message) => { throw new StudioFeatureError(status, c
 function versionKey(message) {
   return createHash('sha256').update(JSON.stringify([
     message.id, message.revision, message.promptEn, message.promptRu,
-    message.translationStale, message.references, message.assumptionsRu,
+    message.translationStale, message.sourceLang, message.references, message.assumptionsRu,
   ])).digest('hex');
 }
 
@@ -42,6 +42,7 @@ export function inspectPackage(chat, message, readFile) {
   return {
     version: versionKey(message),
     translationStale: Boolean(message.translationStale),
+    sourceLang: message.sourceLang,
     references: files.map(({ entry }) => entry),
     missing,
   };
@@ -54,7 +55,7 @@ export function buildPackage(chat, message, readFile, approval) {
   const { files, missing } = resolveReferences(chat, message, readFile, true);
   assertFiles(missing);
   if (approval && message.translationStale && !approval.allowStale) {
-    fail(409, 'STALE_TRANSLATION', 'Русский перевод устарел. Обновите его или подтвердите скачивание.');
+    fail(409, 'STALE_TRANSLATION', 'Перевод устарел. Обновите его или подтвердите скачивание.');
   }
   const entries = {
     'prompt.en.txt': strToU8(message.promptEn),
@@ -65,7 +66,7 @@ export function buildPackage(chat, message, readFile, approval) {
   return Buffer.from(zipSync(entries, { level: 0 }));
 }
 
-export function createRefinements({ getChat, updateChat, readFile, generate, clock = Date.now }) {
+export function createRefinements({ getChat, updateChat, readFile, generate, validateReferences = () => {}, clock = Date.now }) {
   const previews = new Map();
   const ttl = 20 * 60 * 1000;
   const findBase = (chat, id) => {
@@ -75,16 +76,21 @@ export function createRefinements({ getChat, updateChat, readFile, generate, clo
   };
 
   return {
-    async preview(chatId, baseId, value) {
+    async preview(chatId, baseId, value, baseRevision) {
       if (typeof value !== 'string' || !value.trim() || value.length > 2000) {
         fail(400, 'INVALID_INPUT', 'Введите уточнение длиной до 2000 знаков.');
       }
       const brief = value.trim();
       const chat = getChat(chatId);
       const base = findBase(chat, baseId);
+      if (base.revision !== baseRevision) {
+        fail(409, 'EDIT_CONFLICT', 'Исходная версия изменилась. Обновите чат.');
+      }
       const baseVersion = versionKey(base);
       const baseIndex = chat.messages.findIndex(item => item.id === baseId);
-      const baseBrief = base.originalBrief ?? chat.messages[baseIndex - 1]?.text ?? '';
+      const request = chat.messages[baseIndex - 1];
+      const baseBrief = base.originalBrief ?? (request?.role === 'user' ? request.text : '') ?? '';
+      validateReferences(chat, base.references);
       const { files, missing } = resolveReferences(chat, base, readFile, true);
       assertFiles(missing);
       const references = base.references.map(item => ({ ...item }));
@@ -121,7 +127,7 @@ export function createRefinements({ getChat, updateChat, readFile, generate, clo
         chat.messages.push(
           { id: randomUUID(), role: 'user', createdAt, text: preview.brief, references: preview.references },
           { id: previewId, role: 'assistant', createdAt, promptEn, promptRu, assumptionsRu,
-            references: preview.references, translationStale: false, baseMessageId: baseId,
+            references: preview.references, translationStale: false, revision: 0, baseMessageId: baseId,
             baseVersion: preview.baseVersion, originalBrief: preview.baseBrief },
         );
         return { messageId: previewId, changed: true };
