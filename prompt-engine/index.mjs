@@ -20,7 +20,7 @@ export const translationSchema = {
   additionalProperties: false,
 };
 
-export function buildGenerationRequest({ brief, previousPrompt = null, references }) {
+export function buildGenerationRequest({ brief, previousPrompt = null, references, preferences }) {
   const numberedReferences = references.map(({ name, role }, index) => ({
     label: `Ref ${String(index + 1).padStart(2, '0')}`,
     name,
@@ -33,6 +33,9 @@ ${inputRules}
 Explicit requirements in brief take priority. Expand a sparse brief with specific visual detail where it serves the user's intent. Fill necessary gaps with reversible creative choices. Record meaningful choices as short Russian strings in assumptionsRu, or use [] if none are needed. Keep these notes separate from the prompts. Do not invent factual claims, names, diagram data, or real-world measurements.
 
 Choose details that fit the image. For a photo, describe the subject, action, setting, framing, camera angle, and lighting where relevant. For a poster, specify layout, hierarchy, typography, and placement of exact copy. For an illustration, describe medium, shape, palette, and composition as appropriate. For a diagram, describe the supplied entities, relationships, labels, and reading order. Include aspect ratio or output format when it helps control the result. Use concise natural language and skip boilerplate quality tags and empty sections.
+${preferences ? `
+User defaults apply only where the brief leaves format or level of detail unspecified. Honor explicit requirements in the brief, including format and length. ${preferences.format === 'sections' ? 'Prefer short labeled sections in each language.' : 'Prefer cohesive prose.'} ${{ brief: 'Keep each prompt compact while preserving requested details.', detailed: 'Describe relevant visual choices in depth without filler.', balanced: '' }[preferences.detail]}
+` : ''}
 
 When previousPrompt is supplied, use it as the base specification. Apply only the changes requested by brief and carry all other visual parameters into both complete, standalone prompts. For an actual image edit, identify the attached source image, specify the exact change and its location, and describe how it fits the original lighting, perspective, and style as relevant. A previous text prompt does not imply an attached source image.
 

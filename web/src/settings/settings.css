@@ -1,0 +1,14 @@
+.studio-settings { padding: clamp(1rem, 4vw, 2rem); min-width: 0; }
+.studio-settings h1, .studio-settings legend {
+  font-family: var(--studio-serif, Georgia, serif);
+  color: var(--studio-ink, #242421);
+}
+.studio-settings fieldset {
+  border: 1px solid var(--studio-border, #77746b);
+  margin: 0 0 1rem;
+  min-inline-size: 0;
+  padding: .8rem;
+}
+.studio-settings label { display: block; margin-block: .45rem; }
+.studio-settings select { display: block; max-width: 100%; }
+.studio-settings code { overflow-wrap: anywhere; color: var(--studio-muted, #57564d); }
