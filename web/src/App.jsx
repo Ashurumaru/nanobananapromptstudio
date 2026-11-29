@@ -1,5 +1,6 @@
-import React, { useEffect, useId, useRef, useState } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { StudioBrand, EmptyPrompt, PromptSources } from './creative/Studio'
 
 const roles = ['персонаж', 'композиция', 'свет', 'стиль', 'фон']
 const date = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short' })
@@ -37,8 +38,23 @@ async function validateImageDimensions(items) {
 
 function References({ items, change, disabled, reportError }) {
   const input = useRef(null)
+  const picker = useRef(null)
+  const cards = useRef(null)
+  const pendingFocus = useRef(null)
+  const dragDepth = useRef(0)
   const roleList = useId()
+  const [orderNotice, setOrderNotice] = useState('')
   const [dragging, setDragging] = useState(false)
+
+  useLayoutEffect(() => {
+    const target = pendingFocus.current
+    if (!target) return
+    pendingFocus.current = null
+    const card = cards.current?.children[target.index]
+    const action = card?.querySelector(`[data-action="${target.action}"]:enabled`)
+    const control = action ?? card?.querySelector('input:enabled') ?? picker.current
+    control?.focus()
+  }, [items])
 
   function add(files) {
     const images = Array.from(files)
@@ -62,49 +78,83 @@ function References({ items, change, disabled, reportError }) {
     const reordered = [...items]
     const [item] = reordered.splice(index, 1)
     reordered.splice(index + offset, 0, item)
+    pendingFocus.current = { index: index + offset, action: offset < 0 ? 'up' : 'down' }
+    setOrderNotice(`«${item.name}»: позиция ${index + offset + 1} из ${items.length}.`)
     change(reordered)
   }
 
   return <>
     <div className={'drop' + (dragging ? ' dragging' : '')}
-      onDragOver={event => { event.preventDefault(); if (!disabled) setDragging(true) }}
-      onDragLeave={() => setDragging(false)}
+      onDragEnter={event => {
+        if (disabled || !Array.from(event.dataTransfer.types).includes('Files')) return
+        dragDepth.current += 1
+        setDragging(true)
+      }}
+      onDragOver={event => {
+        event.preventDefault()
+        event.dataTransfer.dropEffect = disabled ? 'none' : 'copy'
+      }}
+      onDragLeave={() => {
+        dragDepth.current = Math.max(0, dragDepth.current - 1)
+        if (dragDepth.current === 0) setDragging(false)
+      }}
       onDrop={event => {
         event.preventDefault()
+        dragDepth.current = 0
         setDragging(false)
         if (!disabled) add(event.dataTransfer.files)
       }}>
-      <span className="drop-icon" aria-hidden="true">↥</span>
-      <div><button className="text-button" type="button" onClick={() => input.current.click()} disabled={disabled}>Выбрать изображения</button>
-        <p>или перетащите их сюда</p></div>
+      <div><button ref={picker} type="button" onClick={() => input.current.click()} disabled={disabled}>Добавить референсы</button>
+        <p className="drop-hint">или перетащите их сюда</p></div>
       <input ref={input} type="file" multiple accept={imageTypes.join(',')} hidden onChange={event => {
         add(event.target.files)
         event.target.value = ''
       }} />
     </div>
     <datalist id={roleList}>{roles.map(role => <option key={role} value={role} />)}</datalist>
-    {items.length > 0 && <ol className="references">{items.map((item, index) =>
-      <li className="reference" key={item.id}>
-        <div className="preview"><img src={item.url} alt={item.name} /><span>{index + 1}</span></div>
-        <div className="reference-body">
-          <span className="file-name" title={item.name}>{item.name}</span>
-          <input list={roleList} maxLength={60} placeholder="Роль" aria-label={'Роль референса ' + (index + 1)} value={item.role}
-            disabled={disabled} onChange={event => change(items.map(entry =>
-              entry.id === item.id ? { ...entry, role: event.target.value } : entry))} />
-          <div className="reference-actions">
-            <button type="button" aria-label={'Поднять референс ' + (index + 1)} disabled={disabled || index === 0} onClick={() => move(index, -1)}>↑</button>
-            <button type="button" aria-label={'Опустить референс ' + (index + 1)} disabled={disabled || index === items.length - 1} onClick={() => move(index, 1)}>↓</button>
-            <button type="button" aria-label={'Убрать референс ' + (index + 1)} disabled={disabled} onClick={() => {
-              if (item.file) URL.revokeObjectURL(item.url)
-              change(items.filter(entry => entry.id !== item.id))
-            }}>×</button>
+    <p className="sr-only" role="status">{orderNotice}</p>
+    <div className="reference-grid">
+      {items.length > 0 && <ol className="references" ref={cards}>{items.map((item, index) =>
+        <li className="reference" key={item.id}>
+          <div className="preview"><img src={item.url} alt="" /><span aria-hidden="true">{index + 1}</span></div>
+          <div className="reference-body">
+            <span className="file-name">{item.name}</span>
+            <label className="reference-role">Роль
+              <input list={roleList} maxLength={60} aria-label={'Роль референса ' + (index + 1)} value={item.role}
+                disabled={disabled} onChange={event => change(items.map(entry =>
+                  entry.id === item.id ? { ...entry, role: event.target.value } : entry))} />
+            </label>
+            <div className="reference-actions">
+              <button type="button" data-action="up" aria-label={'Поднять референс ' + (index + 1)} disabled={disabled || index === 0} onClick={() => move(index, -1)}>↑</button>
+              <button type="button" data-action="down" aria-label={'Опустить референс ' + (index + 1)} disabled={disabled || index === items.length - 1} onClick={() => move(index, 1)}>↓</button>
+              <button type="button" data-action="remove" aria-label={'Убрать референс ' + (index + 1)} disabled={disabled} onClick={() => {
+                pendingFocus.current = { index: Math.min(index, items.length - 2), action: 'remove' }
+                setOrderNotice(`«${item.name}» удалён. Референсов: ${items.length - 1}.`)
+                if (item.file) URL.revokeObjectURL(item.url)
+                change(items.filter(entry => entry.id !== item.id))
+              }}>×</button>
+            </div>
           </div>
-        </div>
-      </li>)}</ol>}
+        </li>)}</ol>}
+    </div>
   </>
 }
 
 export function App() {
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const historyToggle = useRef(null)
+  const workspaceTitle = useRef(null)
+  const focusWorkspace = useRef(false)
+  const historyId = useId()
+  const generateHintId = useId()
+
+  useLayoutEffect(() => {
+    if (!historyOpen && focusWorkspace.current) {
+      focusWorkspace.current = false
+      workspaceTitle.current.focus()
+    }
+  }, [historyOpen])
+
   const [health, setHealth] = useState(null)
   const [summaries, setSummaries] = useState([])
   const [chats, setChats] = useState({})
@@ -147,6 +197,10 @@ export function App() {
   }
 
   function select(id) {
+    if (historyToggle.current?.getAttribute('aria-expanded') === 'true' && historyToggle.current.getClientRects().length) {
+      focusWorkspace.current = true
+      setHistoryOpen(false)
+    }
     setActive(id)
     setNotice('')
     try { localStorage.setItem('nano-banana-chat', id) } catch { /* optional preference */ }
@@ -357,6 +411,7 @@ export function App() {
       if (dirty) {
         accept((await api.save(active, result.id, { ...edit, revision, sourceLang: lang })).chat)
         clearEdits()
+        setNotice('Правки сохранены. Если скачивание не началось, повторите экспорт.')
       }
       const blob = await api.export(active, result.id)
       const url = URL.createObjectURL(blob)
@@ -365,7 +420,7 @@ export function App() {
       link.download = 'nano-banana-' + result.id + '.zip'
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-      setNotice('ZIP скачан.')
+      setNotice('Скачивание началось.')
     })
   }
 
@@ -392,32 +447,37 @@ export function App() {
   }
 
   const visibleError = error && (!error.scope || error.scope === active)
-  const stale = result?.translationStale || dirty
   const authorized = health?.ready === true
 
   return <div className="shell">
-    <aside className="sidebar">
-      <div className="brand"><span className="brand-mark" aria-hidden="true">✳</span><div>Nano Banana<small>Prompt Studio</small></div></div>
+    <aside className="sidebar" onKeyDown={event => {
+      if (event.key !== 'Escape' || !historyOpen || !historyToggle.current?.getClientRects().length) return
+      event.preventDefault()
+      setHistoryOpen(false)
+      historyToggle.current.focus()
+    }}>
+      <StudioBrand />
+      <button className="history-toggle" ref={historyToggle} type="button" aria-expanded={historyOpen}
+        aria-controls={historyId} onClick={() => setHistoryOpen(open => !open)}>Чаты</button>
       <button className="new-chat" type="button" onClick={create} disabled={Boolean(job) || loading}><span aria-hidden="true">＋</span> Новый чат</button>
-      <nav aria-label="История чатов">
+      <nav id={historyId} className="chat-history" data-open={historyOpen} aria-label="История чатов" aria-busy={loading}>
         <h2>История</h2>
         {loading && <p>Загрузка чатов…</p>}
-        {!loading && summaries.length === 0 && <p>Здесь появятся ваши чаты.</p>}
+        {!loading && summaries.length === 0 && <p>{visibleError && !error.scope ? 'История недоступна.' : 'Здесь будут ваши работы.'}</p>}
         {summaries.map(summary => <button key={summary.id} className="chat-link" aria-current={summary.id === active ? 'page' : undefined}
-          disabled={!chats[summary.id] && Boolean(job)} onClick={() => open(summary.id)}>
+          disabled={Boolean(job)} onClick={() => open(summary.id)}>
           <span>{summary.title || 'Новый чат'}</span><time dateTime={summary.updatedAt}>{date.format(new Date(summary.updatedAt))}</time>
         </button>)}
       </nav>
       <div className="connection">
-        <div><span className={'dot' + (authorized ? ' ready' : '')} />{health ? (authorized ? 'Codex подключён' : 'Codex недоступен') : 'Проверяем Codex…'}</div>
+        <div role="status"><span aria-hidden="true" className={'dot' + (authorized ? ' ready' : '')} />{health ? (authorized ? 'Codex подключён' : 'Codex недоступен') : 'Проверяем Codex…'}</div>
         {health && !authorized && <><p>{health.message}</p><button className="text-button" onClick={checkHealth}>Проверить снова</button></>}
       </div>
     </aside>
 
     <main>
       <header className="workspace-heading">
-        <p>Рабочее пространство</p>
-        <h1>{chat?.title || 'Новый чат'}</h1>
+        <h1 ref={workspaceTitle} tabIndex={-1}>{chat?.title || 'Соберите промпт для кадра'}</h1>
       </header>
       <div className="feedback" aria-live="polite">{job || (loading ? 'Восстанавливаем историю…' : notice)}</div>
       {visibleError && <div className="error" role="alert">{error.message}{!error.scope && summaries.length === 0 &&
@@ -430,24 +490,30 @@ export function App() {
         </>}
       </div>}
       <div className="workspace">
-        <form className="panel composer" onSubmit={generate}>
-          <header className="panel-heading"><span aria-hidden="true">✎</span><h2>Запрос</h2></header>
+        <form className="panel composer" aria-busy={loading} onSubmit={generate}>
+          <header className="panel-heading"><h2>Запрос</h2></header>
           <div className="panel-body">
             <label className="label" htmlFor="brief">Бриф</label>
-            <textarea id="brief" placeholder="Что должно быть на изображении? Опишите сцену, детали и настроение." value={draft.brief}
-              maxLength={30_000} disabled={Boolean(job) || loading} onChange={event => changeDraft(composerId, { brief: event.target.value })} />
-            <div className="reference-heading"><h3>Референсы</h3>{draft.items.length > 0 && <span>{draft.items.length}</span>}</div>
-            <p>PNG, JPEG, WebP · до 12 файлов, 10 МиБ и 25 Мп на файл, 40 МиБ всего</p>
-            <References items={draft.items} change={items => changeDraft(composerId, { items })} disabled={Boolean(job) || loading}
-              reportError={message => setError(message ? { scope: active, message } : null)} />
-            <button className="primary generate" disabled={!authorized || !draft.brief.trim() || Boolean(job) || loading}>
-              <span aria-hidden="true">✦</span> {failedGeneration[active] ? 'Повторить генерацию' : 'Создать промпт'}
+            <textarea id="brief" placeholder="Что должно попасть в кадр?" value={draft.brief}
+              disabled={Boolean(job) || loading} maxLength={30_000} onChange={event => changeDraft(composerId, { brief: event.target.value })} />
+            <button className="primary generate" aria-describedby={generateHintId}
+              disabled={!authorized || !draft.brief.trim() || Boolean(job) || loading}>
+              {failedGeneration[active] ? 'Повторить генерацию' : 'Собрать промпт'}
             </button>
+            <p className="generate-hint" id={generateHintId}>
+              {loading ? 'Загружаем чат…' : job ? '' : !health ? 'Проверяем подключение Codex…' :
+                !authorized ? 'Для сборки промпта нужен Codex.' : !draft.brief.trim() ? 'Введите бриф.' : ''}
+            </p>
+            <div className="reference-heading"><h3>Референсы <small>(необязательно)</small></h3>{draft.items.length > 0 && <span>{draft.items.length}</span>}</div>
+            <p className="upload-hint">PNG, JPEG, WebP · до 12 файлов, 10 МиБ и 25 Мп на файл, 40 МиБ всего</p>
+            <References key={composerId} items={draft.items} change={items => changeDraft(composerId, { items })}
+              disabled={Boolean(job) || loading} reportError={message => setError(message ? { scope: active, message } : null)} />
           </div>
         </form>
-        <section className="panel result" aria-labelledby="result-heading">
-          <header className="panel-heading"><span aria-hidden="true">✦</span><h2 id="result-heading">Промпт</h2></header>
+        <section className="panel result" aria-labelledby="result-heading" aria-busy={loading}>
+          <header className="panel-heading"><h2 id="result-heading">Промпт</h2></header>
           {result ? <div className="panel-body result-body">
+            <PromptSources result={result} messages={chat.messages} />
             {results.length > 1 && <label className="version">Версия
               <select disabled={Boolean(job)} value={result.id} onChange={event => {
                 const id = event.target.value
@@ -466,22 +532,19 @@ export function App() {
                 setNotice('Промпт скопирован.')
               })}>Копировать</button>
             </div>
-            {stale && <p className="stale" role="status">{dirty ? 'Есть несохранённые изменения. Перевод может быть устаревшим.' : 'Перевод устарел.'}</p>}
+            {dirty && <p className="stale" role="status">Есть несохранённые изменения.</p>}
+            {result.translationStale && <p className="stale" role="status">Перевод устарел.</p>}
             <textarea className="prompt-text" aria-label={lang === 'en' ? 'Промпт на английском' : 'Промпт на русском'}
               lang={lang} maxLength={50_000} value={value} disabled={Boolean(job)} onChange={event => changePrompt(event.target.value)} />
             <div className="result-actions">
               <button disabled={!authorized || !value.trim() || Boolean(job)} onClick={translate}>
                 {lang === 'en' ? 'Перевести на русский' : 'Перевести на английский'}</button>
               <button disabled={!dirty || Boolean(job)} onClick={save}>Сохранить</button>
-              <button className="primary" disabled={Boolean(job)} onClick={download}>Скачать ZIP</button>
+              <button className="primary" disabled={Boolean(job)} onClick={download}>{dirty ? 'Сохранить и скачать ZIP' : 'Скачать ZIP'}</button>
             </div>
-            {result.assumptionsRu?.length > 0 && <details><summary>Допущения Codex</summary><ul>{result.assumptionsRu.map((item, index) =>
+            {result.assumptionsRu?.length > 0 && <details><summary>Что добавила модель</summary><ul>{result.assumptionsRu.map((item, index) =>
               <li key={index}>{item}</li>)}</ul></details>}
-          </div> : <div className="empty-result">
-            <span aria-hidden="true">✦</span>
-            <h3>{loading ? 'Загрузка чата' : 'Промпт пока пуст'}</h3>
-            {!loading && <p>Опишите задачу в брифе. Здесь появятся английская и русская версии промпта.</p>}
-          </div>}
+          </div> : <EmptyPrompt loading={loading} />}
         </section>
       </div>
       {chat?.messages.length > 0 && <details className="history">

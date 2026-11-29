@@ -1,0 +1,184 @@
+:root {
+  --control-border: #80796e;
+  --control-focus: #6f533a;
+  --sidebar-focus: #e7c7a3;
+}
+
+:focus-visible {
+  outline: 3px solid var(--control-focus);
+  outline-offset: 2px;
+}
+
+.sidebar :focus-visible {
+  outline-color: var(--sidebar-focus);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.history-toggle {
+  display: none;
+}
+
+.chat-link {
+  min-height: 44px;
+  border-inline-start: 3px solid transparent;
+}
+
+.chat-link[aria-current] {
+  border-inline-start-color: var(--sidebar-focus);
+}
+
+.chat-link span {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+main {
+  container: workspace / inline-size;
+}
+
+.workspace {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+@container workspace (min-width: 760px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  }
+}
+
+.panel, .reference {
+  overflow: visible;
+}
+
+textarea, .reference input, select, .drop, main button {
+  border-color: var(--control-border);
+}
+
+.workspace button, .languages button, .version select {
+  min-height: 44px;
+}
+
+.languages button {
+  min-width: 44px;
+}
+
+.generate-hint, .reference-heading small, .upload-hint {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.generate-hint:not(:empty) {
+  margin-top: 8px;
+}
+
+.upload-hint {
+  margin: 0 0 8px;
+}
+
+.drop > div {
+  width: 100%;
+}
+
+.drop .drop-hint {
+  padding: 6px 0 0;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .drop .drop-hint {
+    display: none;
+  }
+}
+
+.reference-grid {
+  container: references / inline-size;
+}
+
+.references {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+@container references (min-width: 310px) {
+  .references {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container references (min-width: 470px) {
+  .references {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.preview {
+  border-radius: 7px 7px 0 0;
+}
+
+.file-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.reference-role {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.reference input {
+  min-height: 44px;
+  font-weight: 400;
+}
+
+.reference-actions {
+  gap: 3px;
+}
+
+.reference-actions button {
+  min-width: 40px;
+}
+
+@media (max-width: 580px) {
+  .sidebar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .sidebar .brand, .sidebar .studio-brand {
+    grid-column: 1 / -1;
+  }
+
+  .history-toggle {
+    display: block;
+    grid-area: 2 / 1;
+  }
+
+  .new-chat {
+    grid-area: 2 / 2;
+    min-height: 44px;
+  }
+
+  .sidebar .chat-history {
+    max-height: min(45vh, 320px);
+    padding: 6px;
+  }
+
+  .chat-history[data-open="false"] {
+    display: none;
+  }
+}
