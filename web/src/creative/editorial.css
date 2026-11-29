@@ -64,8 +64,24 @@
 .sidebar .new-chat:hover:not(:disabled), .sidebar .history-toggle:hover:not(:disabled) { background: #eee2f4; }
 .sidebar .chat-link:hover:not(:disabled), .sidebar .chat-link[aria-current] { background: #38303d; }
 .sidebar .connection .text-button:hover:not(:disabled) { color: #211e24; }
-.studio-nav-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.studio-nav-actions:empty { display: none; }
+.studio-nav-actions { min-width: 0; }
+.sidebar .studio-navigation {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  --studio-muted: #cfc3d4;
+  --studio-focus: var(--sidebar-focus);
+}
+.studio-navigation > .studio-controls { display: grid; grid-template-columns: minmax(0, 1fr); }
+.studio-navigation > .studio-controls button { text-align: start; }
+.studio-navigation > .studio-controls button:last-child,
+.sidebar .studio-navigation button[aria-current] {
+  background: var(--studio-accent);
+  color: #211e24;
+}
+.sidebar .studio-navigation button:hover:not(:disabled):not([aria-current]):not(:last-child) { background: #38303d; }
+.studio-settings-page { min-width: 0; }
+.studio-settings-page .studio-settings { max-width: 58rem; }
 
 .studio-main {
   --gutter: clamp(27px, 4vw, 64px);
@@ -176,6 +192,7 @@
   .sidebar .studio-brand > span { margin-top: 1px; }
   .sidebar .connection { padding-top: 6px; }
   .studio-nav-actions { grid-column: 1 / -1; }
+  .studio-navigation > .studio-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .studio-main { --gutter: 16px; --top: 25px; --art-width: 43%; }
   .studio-main .workspace-heading { min-height: 116px; }
   .studio-main .studio-art { height: 147px; }

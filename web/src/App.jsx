@@ -1,4 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { ChatList, Navigation } from './navigation/Navigation'
+import { Settings, useStudioScreen, useStudioSettings } from './settings/Settings'
 import { api, studioFeatures } from './api'
 import { Refinement } from './features/Refinement'
 import { PackageTransfer } from './features/PackageTransfer'
@@ -144,19 +146,10 @@ function References({ items, change, disabled, reportError }) {
 }
 
 export function App() {
-  const [historyOpen, setHistoryOpen] = useState(false)
-  const historyToggle = useRef(null)
+  const [screen, setScreen] = useStudioScreen()
+  const preferences = useStudioSettings()
   const workspaceTitle = useRef(null)
-  const focusWorkspace = useRef(false)
-  const historyId = useId()
   const generateHintId = useId()
-
-  useLayoutEffect(() => {
-    if (!historyOpen && focusWorkspace.current) {
-      focusWorkspace.current = false
-      workspaceTitle.current.focus()
-    }
-  }, [historyOpen])
 
   const [health, setHealth] = useState(null)
   const [summaries, setSummaries] = useState([])
@@ -166,6 +159,8 @@ export function App() {
   const [edits, setEdits] = useState({})
   const [selections, setSelections] = useState({})
   const [lang, setLang] = useState('en')
+  const [listError, setListError] = useState('')
+  useEffect(() => { setLang(preferences.settings.language) }, [preferences.settings.language])
   const [job, setJob] = useState('')
   const lock = useRef(false)
   const [error, setError] = useState(null)
@@ -200,10 +195,6 @@ export function App() {
   }
 
   function select(id) {
-    if (historyToggle.current?.getAttribute('aria-expanded') === 'true' && historyToggle.current.getClientRects().length) {
-      focusWorkspace.current = true
-      setHistoryOpen(false)
-    }
     setActive(id)
     setNotice('')
     try { localStorage.setItem('nano-banana-chat', id) } catch { /* optional preference */ }
@@ -226,12 +217,13 @@ export function App() {
       setSummaries(history)
       let stored = ''
       try { stored = localStorage.getItem('nano-banana-chat') } catch { /* optional preference */ }
-      const first = history.find(item => item.id === stored) ?? history[0]
+      const available = history.filter(item => !item.archived)
+      const first = available.find(item => item.id === stored) ?? available[0]
       if (first) {
         const { chat: loaded } = await api.chat(first.id)
         accept(loaded)
         select(first.id)
-      }
+      } else select('')
     } catch (failure) {
       setError({ scope: '', message: failure.message })
     } finally {
@@ -287,6 +279,9 @@ export function App() {
     void run('Открываем чат…', async () => {
       accept((await api.chat(id)).chat)
       select(id)
+      setLang(preferences.settings.language)
+      setScreen('editor')
+      requestAnimationFrame(() => workspaceTitle.current?.focus())
     })
   }
 
@@ -303,6 +298,8 @@ export function App() {
       }
       accept(created)
       select(created.id)
+      setScreen('editor')
+      requestAnimationFrame(() => workspaceTitle.current?.focus())
     })
   }
 
@@ -361,6 +358,7 @@ export function App() {
         const signature = JSON.stringify(['generate', id, payload])
         const { chat: updated } = await retry(signature, token => api.generate(id, payload, token))
         accept(updated)
+        setLang(preferences.settings.language)
         setSelections(previous => ({ ...previous, [id]: undefined }))
         forgetDraft(key)
         setFailedGeneration(previous => ({ ...previous, [id]: false }))
@@ -443,6 +441,7 @@ export function App() {
 
   function acceptRefinement({ chat: updated, messageId }) {
     accept(updated)
+    setLang(preferences.settings.language)
     setSelections(previous => ({ ...previous, [updated.id]: messageId }))
     setNotice('Уточнение сохранено.')
   }
@@ -473,34 +472,77 @@ export function App() {
   const visibleError = error && (!error.scope || error.scope === active)
   const authorized = health?.ready === true
 
+  const belongsTo = (key, id) => JSON.parse(key)[0] === id
+  const hasDraft = id => Object.keys(drafts).some(key => belongsTo(key, id)) ||
+    Object.entries(edits).some(([key, edit]) => edit && belongsTo(key, id))
+  async function manage(id, patch) {
+    if (lock.current) return false
+    lock.current = true
+    setJob('Сохраняем чат…')
+    setListError('')
+    try {
+      accept((await api.manageChat(id, patch)).chat)
+      if (id === active && patch.archived) select('')
+      return true
+    } catch (failure) {
+      setListError(failure.message)
+      return false
+    } finally {
+      lock.current = false
+      setJob('')
+    }
+  }
+  async function remove(id) {
+    if (lock.current) return false
+    lock.current = true
+    setJob('Удаляем чат…')
+    setListError('')
+    try {
+      await api.deleteChat(id)
+      for (const [key, draft] of Object.entries(drafts)) {
+        if (belongsTo(key, id)) {
+          for (const item of draft.items) if (item.file) URL.revokeObjectURL(item.url)
+        }
+      }
+      const without = (state, matches) => Object.fromEntries(Object.entries(state).filter(([key]) => !matches(key)))
+      setDrafts(previous => without(previous, key => belongsTo(key, id)))
+      setEdits(previous => without(previous, key => belongsTo(key, id)))
+      setChats(previous => without(previous, key => key === id))
+      setSelections(previous => without(previous, key => key === id))
+      setFailedGeneration(previous => without(previous, key => key === id))
+      setSummaries(previous => previous.filter(item => item.id !== id))
+      if (active === id) select('')
+      return true
+    } catch (failure) {
+      setListError(failure.message)
+      return false
+    } finally {
+      lock.current = false
+      setJob('')
+    }
+  }
+
   return <div className="shell">
-    <aside className="sidebar" onKeyDown={event => {
-      if (event.key !== 'Escape' || !historyOpen || !historyToggle.current?.getClientRects().length) return
-      event.preventDefault()
-      setHistoryOpen(false)
-      historyToggle.current.focus()
-    }}>
+    <aside className="sidebar">
       <StudioBrand />
-      <button className="history-toggle" ref={historyToggle} type="button" aria-expanded={historyOpen}
-        aria-controls={historyId} onClick={() => setHistoryOpen(open => !open)}>Чаты</button>
-      <button className="new-chat" type="button" onClick={create} disabled={Boolean(job) || loading}><span aria-hidden="true">＋</span> Новый чат</button>
-      <div className="studio-nav-actions" />
-      <nav id={historyId} className="chat-history" data-open={historyOpen} aria-label="История чатов" aria-busy={loading}>
-        <h2>История</h2>
-        {loading && <p>Загрузка чатов…</p>}
-        {!loading && summaries.length === 0 && <p>{visibleError && !error.scope ? 'История недоступна.' : 'Здесь будут ваши работы.'}</p>}
-        {summaries.map(summary => <button key={summary.id} className="chat-link" aria-current={summary.id === active ? 'page' : undefined}
-          disabled={Boolean(job)} onClick={() => open(summary.id)}>
-          <span>{summary.title || 'Новый чат'}</span><time dateTime={summary.updatedAt}>{date.format(new Date(summary.updatedAt))}</time>
-        </button>)}
-      </nav>
+      <div className="studio-nav-actions">
+        <Navigation screen={screen} setScreen={setScreen} create={create} busy={Boolean(job) || loading}>
+          <ChatList summaries={summaries} active={active} busy={Boolean(job)} loading={loading}
+            error={!error?.scope ? error?.message : undefined} retry={initialize} hasDraft={hasDraft}
+            open={open} manage={manage} remove={remove} />
+        </Navigation>
+        {screen === 'chats' && listError && <p role="alert">{listError}</p>}
+      </div>
       <div className="connection">
         <div role="status"><span aria-hidden="true" className={'dot' + (authorized ? ' ready' : '')} />{health ? (authorized ? 'Codex подключён' : 'Codex недоступен') : 'Проверяем Codex…'}</div>
         {health && !authorized && <><p>{health.message}</p><button className="text-button" onClick={checkHealth}>Проверить снова</button></>}
       </div>
     </aside>
 
-    <main className="studio-main" data-has-result={Boolean(result)}>
+    {screen === 'settings' && <main className="studio-settings-page">
+      <Settings preferences={preferences} health={health} checkHealth={checkHealth} openChats={() => setScreen('chats')} />
+    </main>}
+    <main hidden={screen === 'settings'} className="studio-main" data-has-result={Boolean(result)}>
       <div className="workspace">
         <div className="studio-input">
           <header className="workspace-heading">
