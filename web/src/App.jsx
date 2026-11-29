@@ -6,6 +6,7 @@ import { Refinement } from './features/Refinement'
 import { PackageTransfer } from './features/PackageTransfer'
 import { StudioBrand, EmptyPrompt, PromptSources } from './creative/Studio'
 import marbleRidge from './creative/assets/marble-ridge.webp'
+import { Icon } from './creative/Icon'
 
 const roles = ['персонаж', 'композиция', 'свет', 'стиль', 'фон']
 const date = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short' })
@@ -109,8 +110,10 @@ function References({ items, change, disabled, reportError }) {
         setDragging(false)
         if (!disabled) add(event.dataTransfer.files)
       }}>
-      <div><button ref={picker} type="button" onClick={() => input.current.click()} disabled={disabled}>Добавить референсы</button>
-        <p className="drop-hint">или перетащите их сюда</p></div>
+      <button className="quiet" ref={picker} type="button" onClick={() => input.current.click()} disabled={disabled}>
+        <Icon name="add" /> Добавить референсы
+      </button>
+      <p className="drop-hint">или перетащите файлы</p>
       <input ref={input} type="file" multiple accept={imageTypes.join(',')} hidden onChange={event => {
         add(event.target.files)
         event.target.value = ''
@@ -130,14 +133,14 @@ function References({ items, change, disabled, reportError }) {
                   entry.id === item.id ? { ...entry, role: event.target.value } : entry))} />
             </label>
             <div className="reference-actions">
-              <button type="button" data-action="up" aria-label={'Поднять референс ' + (index + 1)} disabled={disabled || index === 0} onClick={() => move(index, -1)}>↑</button>
-              <button type="button" data-action="down" aria-label={'Опустить референс ' + (index + 1)} disabled={disabled || index === items.length - 1} onClick={() => move(index, 1)}>↓</button>
+              <button className="quiet" type="button" data-action="up" aria-label={'Поднять референс ' + (index + 1)} disabled={disabled || index === 0} onClick={() => move(index, -1)}><Icon name="up" /></button>
+              <button className="quiet" type="button" data-action="down" aria-label={'Опустить референс ' + (index + 1)} disabled={disabled || index === items.length - 1} onClick={() => move(index, 1)}><Icon name="down" /></button>
               <button type="button" data-action="remove" aria-label={'Убрать референс ' + (index + 1)} disabled={disabled} onClick={() => {
                 pendingFocus.current = { index: Math.min(index, items.length - 2), action: 'remove' }
                 setOrderNotice(`«${item.name}» удалён. Референсов: ${items.length - 1}.`)
                 if (item.file) URL.revokeObjectURL(item.url)
                 change(items.filter(entry => entry.id !== item.id))
-              }}>×</button>
+              }}><Icon name="close" /></button>
             </div>
           </div>
         </li>)}</ol>}
@@ -523,31 +526,36 @@ export function App() {
   }
 
   return <div className="shell">
-    <aside className="sidebar">
+    <header className="studio-masthead">
       <StudioBrand />
-      <div className="studio-nav-actions">
-        <Navigation screen={screen} setScreen={setScreen} create={create} busy={Boolean(job) || loading}>
+      <Navigation screen={screen} setScreen={setScreen} create={create} busy={Boolean(job) || loading} />
+      <div className="connection">
+        <div role="status"><span aria-hidden="true" className={'dot' + (authorized ? ' ready' : '')} />{health ? (authorized ? 'Codex подключён' : 'Codex недоступен') : 'Проверяем Codex…'}</div>
+        {health && !authorized && <button className="quiet" onClick={checkHealth}>Проверить снова</button>}
+      </div>
+    </header>
+
+    {screen === 'chats' && <main className="studio-subpage">
+          <h1>Чаты</h1>
+          {listError && <p role="alert">{listError}</p>}
           <ChatList summaries={summaries} active={active} busy={Boolean(job)} loading={loading}
             error={!error?.scope ? error?.message : undefined} retry={initialize} hasDraft={hasDraft}
             open={open} manage={manage} remove={remove} />
-        </Navigation>
-        {screen === 'chats' && listError && <p role="alert">{listError}</p>}
-      </div>
-      <div className="connection">
-        <div role="status"><span aria-hidden="true" className={'dot' + (authorized ? ' ready' : '')} />{health ? (authorized ? 'Codex подключён' : 'Codex недоступен') : 'Проверяем Codex…'}</div>
-        {health && !authorized && <><p>{health.message}</p><button className="text-button" onClick={checkHealth}>Проверить снова</button></>}
-      </div>
-    </aside>
+    </main>}
 
-    {screen === 'settings' && <main className="studio-settings-page">
+    {screen === 'settings' && <main className="studio-subpage studio-settings-page">
       <Settings preferences={preferences} health={health} checkHealth={checkHealth} openChats={() => setScreen('chats')} />
     </main>}
-    <main hidden={screen === 'settings'} className="studio-main" data-has-result={Boolean(result)}>
+    <main hidden={screen !== 'editor'} className="studio-main" data-has-result={Boolean(result)}>
+      <header className="workspace-heading">
+        <div className="studio-heading-copy">
+          <h1 ref={workspaceTitle} tabIndex={-1}>{chat?.title || <>Замысел <em>в кадре</em></>}</h1>
+          {!chat?.title && <p>Промпты для Nano Banana Pro</p>}
+        </div>
+        <div className="studio-art" aria-hidden="true"><img src={marbleRidge} alt="" /></div>
+      </header>
       <div className="workspace">
         <div className="studio-input">
-          <header className="workspace-heading">
-            <h1 ref={workspaceTitle} tabIndex={-1}>{chat?.title || <>Замысел<br />в кадре</>}</h1>
-          </header>
           <div className="feedback" aria-live="polite">{job || (loading ? 'Восстанавливаем историю…' : notice)}</div>
           {visibleError && <div className="error" role="alert">{error.message}{!error.scope && summaries.length === 0 &&
             <button onClick={() => { void initialize(); void checkHealth() }}>Обновить историю</button>}
@@ -560,26 +568,25 @@ export function App() {
           </div>}
           <form className="panel composer" aria-busy={loading} onSubmit={generate}>
             <div className="panel-body">
-              <label className="label" htmlFor="brief">Бриф</label>
+              <label className="stage-heading" htmlFor="brief">Бриф</label>
               <textarea id="brief" placeholder="Что должно попасть в кадр?" value={draft.brief}
                 disabled={Boolean(job) || loading} maxLength={30_000} onChange={event => changeDraft(composerId, { brief: event.target.value })} />
               <button className="primary generate" aria-describedby={generateHintId}
                 disabled={!authorized || !draft.brief.trim() || Boolean(job) || loading}>
-                {failedGeneration[active] ? 'Повторить генерацию' : 'Собрать промпт'}
+                {failedGeneration[active] ? 'Повторить генерацию' : 'Собрать промпт'} <Icon name="arrow" />
               </button>
               <p className="generate-hint" id={generateHintId}>
                 {loading ? 'Загружаем чат…' : job ? '' : !health ? 'Проверяем подключение Codex…' :
-                  !authorized ? 'Для сборки промпта нужен Codex.' : !draft.brief.trim() ? 'Введите бриф.' : ''}
+                  !authorized ? 'Для сборки промпта нужен Codex.' : ''}
               </p>
-              <div className="reference-heading"><h3>Референсы <small>(необязательно)</small></h3>{draft.items.length > 0 && <span>{draft.items.length}</span>}</div>
-              <p className="upload-hint">PNG, JPEG, WebP · до 12 файлов, 10 МиБ и 25 Мп на файл, 40 МиБ всего</p>
+              <div className="reference-heading"><h3>Референсы</h3>{draft.items.length > 0 && <span>{draft.items.length} / 12</span>}</div>
+              <p className="upload-hint">PNG, JPEG, WebP · до 12 файлов, 10 МиБ и 25 Мп на файл</p>
               <References key={composerId} items={draft.items} change={items => changeDraft(composerId, { items })}
                 disabled={Boolean(job) || loading} reportError={message => setError(message ? { scope: active, message } : null)} />
             </div>
           </form>
         </div>
         <div className="studio-output">
-          <div className="studio-art" aria-hidden="true"><img src={marbleRidge} alt="" /></div>
           <section className="panel result" aria-labelledby="result-heading" aria-busy={loading}>
             <header className="panel-heading"><h2 id="result-heading">Промпт</h2></header>
             {result ? <div className="panel-body result-body">
@@ -593,14 +600,14 @@ export function App() {
                 }}>{results.map((item, index) => <option key={item.id} value={item.id}>Промпт {index + 1}</option>)}</select>
               </label>}
               <div className="result-toolbar">
-                <div className="languages" role="group" aria-label="Язык промпта">
+                <div className="languages studio-segments" role="group" aria-label="Язык промпта">
                   <button type="button" aria-pressed={lang === 'en'} disabled={Boolean(job)} onClick={() => setLang('en')}>EN</button>
                   <button type="button" aria-pressed={lang === 'ru'} disabled={Boolean(job)} onClick={() => setLang('ru')}>RU</button>
                 </div>
-                <button type="button" disabled={!value || Boolean(job)} onClick={() => run('Копируем…', async () => {
+                <button className="quiet" type="button" disabled={!value || Boolean(job)} onClick={() => run('Копируем…', async () => {
                   await navigator.clipboard.writeText(value)
                   setNotice('Промпт скопирован.')
-                })}>Копировать</button>
+                })}><Icon name="copy" /> Копировать</button>
               </div>
               {dirty && <p className="stale" role="status">Есть несохранённые изменения.</p>}
               {result.translationStale && <p className="stale" role="status">Перевод устарел.</p>}

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api'
 import { Confirmation } from '../navigation/Navigation'
-import './settings.css'
 
 const defaults = { theme: 'reference', art: 'on', language: 'en', format: 'natural', detail: 'balanced' }
 
@@ -54,11 +53,13 @@ export function Settings({ preferences, health, checkHealth, openChats }) {
   return <section className="studio-settings" aria-labelledby="studio-settings-title">
     <h1 id="studio-settings-title">Настройки</h1>
     {error && <p role="alert">{error} <button type="button" onClick={reload}>Повторить</button></p>}
+    {busy && <p className="settings-status" role="status">Обновляем настройки…</p>}
+    <div className="settings-grid">
     <fieldset disabled={busy}>
       <legend>Внешний вид</legend>
       {select('theme', 'Оформление', { reference: 'По референсу', light: 'Светлое', dark: 'Тёмное' })}
-      <label><input type="checkbox" checked={settings.art === 'on'}
-        onChange={event => change('art', event.target.checked ? 'on' : 'off')} /> Показывать арт-иллюстрации</label>
+      <label className="settings-switch">Иллюстрации <input type="checkbox" role="switch" checked={settings.art === 'on'}
+        onChange={event => change('art', event.target.checked ? 'on' : 'off')} /></label>
     </fieldset>
     <fieldset disabled={busy}>
       <legend>Редактор</legend>
@@ -74,7 +75,8 @@ export function Settings({ preferences, health, checkHealth, openChats }) {
       <p>SQLite • studio.sqlite{directory && <><br /><code>{directory}</code></>}</p>
       <button type="button" onClick={openChats}>Управлять сохранёнными чатами</button>
     </fieldset>
-    <button type="button" disabled={busy} onClick={() => setConfirm(true)}>Сбросить настройки</button>
+    </div>
+    <button className="quiet settings-reset" type="button" disabled={busy} onClick={() => setConfirm(true)}>Сбросить настройки</button>
     {confirm && <Confirmation title="Сбросить настройки?" action="Сбросить настройки"
       onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); void reset() }}>
       Восстановятся исходные значения оформления и редактора. Чаты, версии и референсы сохранятся.

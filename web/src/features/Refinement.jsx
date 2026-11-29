@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { StudioDialog } from '../creative/StudioDialog'
 
 function changedRange(before, after) {
   let start = 0
@@ -62,15 +63,16 @@ export function Refinement({ api, chatId, base, references, versionLabel, disabl
   }
 
   if (brief === null) {
-    return <button type="button" disabled={disabled} onClick={() => setBrief('')}>Уточнить эту версию</button>
+    return <button type="button" disabled={disabled} onClick={() => setBrief('')}>Уточнить версию</button>
   }
-  return <form onSubmit={submit} aria-label="Уточнение версии">
+  return <StudioDialog title="Уточнение версии" onCancel={() => { if (!pending) close() }}>
+    <form onSubmit={submit}>
     <p>Основа — {versionLabel}</p>
     {references.length > 0 && <ol aria-label="Референсы основы">
       {references.map(({ id, name, role }) => <li key={id}>{name} — {role || 'роль не задана'}</li>)}
     </ol>}
     <label>Что изменить
-      <textarea value={brief} maxLength={2000} disabled={disabled || pending || Boolean(preview)}
+      <textarea autoFocus value={brief} maxLength={2000} disabled={disabled || pending || Boolean(preview)}
         onChange={event => setBrief(event.target.value)} />
     </label>
     {preview && <>
@@ -78,9 +80,12 @@ export function Refinement({ api, chatId, base, references, versionLabel, disabl
       <Difference label="Русский" before={preview.before.promptRu} after={preview.promptRu} />
     </>}
     {error && <p role="alert">{error}</p>}
-    <button type="submit" disabled={disabled || pending || !brief.trim()}>
+    <div className="studio-controls">
+    <button className="primary" type="submit" disabled={disabled || pending || !brief.trim()}>
       {pending ? 'Подождите…' : preview ? 'Применить' : 'Предпросмотр'}
     </button>
     <button type="button" disabled={pending} onClick={close}>Отмена</button>
-  </form>
+    </div>
+    </form>
+  </StudioDialog>
 }
