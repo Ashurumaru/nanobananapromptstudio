@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { StudioDialog } from '../creative/StudioDialog'
 
 function changedRange(before, after) {
@@ -29,6 +29,7 @@ function Difference({ label, before, after }) {
 }
 
 export function Refinement({ api, chatId, base, references, versionLabel, disabled, run, onApplied }) {
+  const opener = useRef(null)
   const [brief, setBrief] = useState(null)
   const [preview, setPreview] = useState(null)
   const [pending, setPending] = useState(false)
@@ -62,10 +63,9 @@ export function Refinement({ api, chatId, base, references, versionLabel, disabl
     })
   }
 
-  if (brief === null) {
-    return <button type="button" disabled={disabled} onClick={() => setBrief('')}>Уточнить версию</button>
-  }
-  return <StudioDialog title="Уточнение версии" onCancel={() => { if (!pending) close() }}>
+  return <>
+    <button ref={opener} type="button" disabled={disabled} onClick={() => setBrief('')}>Уточнить версию</button>
+    {brief !== null && <StudioDialog title="Уточнение версии" returnFocus={opener} onCancel={() => { if (!pending) close() }}>
     <form onSubmit={submit}>
     <p>Основа — {versionLabel}</p>
     {references.length > 0 && <ol aria-label="Референсы основы">
@@ -87,5 +87,6 @@ export function Refinement({ api, chatId, base, references, versionLabel, disabl
     <button type="button" disabled={pending} onClick={close}>Отмена</button>
     </div>
     </form>
-  </StudioDialog>
+    </StudioDialog>}
+  </>
 }

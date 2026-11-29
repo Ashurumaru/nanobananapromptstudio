@@ -1,11 +1,11 @@
 import React, { useEffect, useId, useRef } from 'react'
 
-export function StudioDialog({ title, onCancel, children }) {
+export function StudioDialog({ title, onCancel, returnFocus, children }) {
   const dialog = useRef(null)
   const heading = useId()
   useEffect(() => {
     const node = dialog.current
-    const opener = document.activeElement
+    const opener = returnFocus?.current ?? document.activeElement
     node.showModal()
     return () => {
       node.close()
