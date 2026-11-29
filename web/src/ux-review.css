@@ -4,12 +4,12 @@
   --sidebar-focus: #e7c7a3;
 }
 
-:focus-visible {
+:focus {
   outline: 3px solid var(--control-focus);
   outline-offset: 2px;
 }
 
-.sidebar :focus-visible {
+.sidebar :focus {
   outline-color: var(--sidebar-focus);
 }
 
