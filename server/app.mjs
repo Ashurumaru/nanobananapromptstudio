@@ -1,18 +1,45 @@
 import express from 'express';
+import { Writable } from 'node:stream';
 import multer from 'multer';
 import sharp from 'sharp';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { strToU8, zipSync } from 'fflate';
 import { join } from 'node:path';
 
 const MAX_FILES = 12;
 const MAX_FILE = 10 * 1024 * 1024;
+const MAX_BATCH = 40 * 1024 * 1024;
+const uploadBytes = Symbol('uploadBytes');
 const formats = {
   jpeg: { extension: 'jpg', mimeType: 'image/jpeg' },
   png: { extension: 'png', mimeType: 'image/png' },
   webp: { extension: 'webp', mimeType: 'image/webp' },
 };
 const upload = multer({
+  storage: {
+    _handleFile(req, file, done) {
+      let size = 0;
+      const chunks = [];
+      const sink = new Writable({
+        write(chunk, encoding, callback) {
+          size += chunk.length;
+          req[uploadBytes] = (req[uploadBytes] ?? 0) + chunk.length;
+          if (req[uploadBytes] <= MAX_BATCH) chunks.push(chunk);
+          callback();
+        },
+      });
+      sink.on('finish', () => {
+        if (req[uploadBytes] > MAX_BATCH) done(new ApiError(413, 'BATCH_TOO_LARGE', 'Общий размер референсов превышает 40 МиБ.'));
+        else done(null, { buffer: Buffer.concat(chunks), size });
+      });
+      file.stream.once('error', () => sink.destroy());
+      file.stream.pipe(sink);
+    },
+    _removeFile(req, file, done) {
+      delete file.buffer;
+      done(null);
+    },
+  },
   limits: { files: MAX_FILES, fileSize: MAX_FILE, fields: 0, parts: MAX_FILES + 1 },
 }).array('files', MAX_FILES);
 
@@ -50,6 +77,32 @@ function findAssistant(chat, id) {
   const message = chat.messages.find(message => message.id === id && message.role === 'assistant');
   if (!message) missing('Ответ не найден.');
   return message;
+}
+
+function checkRevision(message, revision) {
+  if (!Number.isSafeInteger(revision) || revision < 0) invalid('Укажите версию промпта.');
+  if (message.revision !== revision) {
+    throw new ApiError(409, 'EDIT_CONFLICT', 'Промпт изменился в другой вкладке. Загрузите актуальную версию и сравните её с черновиком.');
+  }
+}
+
+const hash = value => createHash('sha256').update(value).digest('hex');
+const promptField = { en: 'promptEn', ru: 'promptRu' };
+
+function sourceField(lang) {
+  if (lang !== 'en' && lang !== 'ru') invalid('Укажите язык исходного текста.');
+  return promptField[lang];
+}
+
+function previousPromptFor(base, { baseRevision, baseSource }) {
+  checkRevision(base, baseRevision);
+  if (!baseSource && !base.translationStale) return { promptEn: base.promptEn, promptRu: base.promptRu };
+  const field = sourceField(baseSource?.lang ?? base.sourceLang);
+  if (baseSource?.text === undefined && base.sourceLang && field !== promptField[base.sourceLang] && base.translationStale) {
+    invalid('Выберите актуальный язык исходного промпта.');
+  }
+  const text = plainText(baseSource?.text ?? base[field], 50_000, field);
+  return { promptEn: '', promptRu: '', [field]: text };
 }
 
 function selectedReferences(chat, selection) {
@@ -136,17 +189,45 @@ export function createApp({ store, codex, engine, webDirectory }) {
     if (!chat) missing('Чат не найден.');
     return chat;
   };
-  const save = (chat, files) => store.save({ ...chat, updatedAt: now() }, files);
+  const save = (chat, files, operation) => store.save({ ...chat, updatedAt: now() }, files, operation);
+  const operation = (req, scope, payload) => {
+    const key = req.get('Idempotency-Key');
+    if (key === undefined) return {};
+    if (!/^[a-z0-9-]{20,80}$/i.test(key)) invalid('Некорректный ключ повтора операции.');
+    const fingerprint = hash(JSON.stringify(payload));
+    const prior = store.operation(scope, key);
+    if (prior && prior.fingerprint !== fingerprint) {
+      throw new ApiError(409, 'REQUEST_CHANGED', 'Ключ повтора уже использован для другого запроса.');
+    }
+    return { replay: prior && JSON.parse(prior.result), record: result => ({ scope, key, fingerprint, result }) };
+  };
+  let codexBusy = false;
+  let uploadBusy = false;
+  const withCodex = async action => {
+    if (codexBusy) throw new ApiError(409, 'CODEX_BUSY', 'Codex занят другим запросом. Повторите после его завершения.');
+    codexBusy = true;
+    try {
+      await action();
+    } finally {
+      codexBusy = false;
+    }
+  };
   const reply = (res, id) => res.json({ chat: getChat(id) });
 
-  app.get('/api/health', async (req, res) => res.json({ ok: true, codex: await codex.status() }));
+  let healthCheck;
+  app.get('/api/health', async (req, res) => {
+    healthCheck ??= codex.status().finally(() => { healthCheck = undefined; });
+    res.json({ ok: true, codex: await healthCheck });
+  });
   app.get('/api/chats', (req, res) => {
     res.json({ chats: store.all().map(summary).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
   });
   app.post('/api/chats', (req, res) => {
     const title = req.body?.title === undefined ? 'Новый чат' : plainText(req.body.title, 160, 'название').trim();
+    const op = operation(req, 'create', { title });
+    if (op.replay) return res.status(201).json({ chat: getChat(op.replay) });
     const chat = { id: randomUUID(), title, createdAt: now(), updatedAt: now(), messages: [], references: [] };
-    store.save(chat);
+    store.save(chat, [], op.record?.(chat.id));
     res.status(201).json({ chat });
   });
   app.get('/api/chats/:id', (req, res) => reply(res, req.params.id));
@@ -157,17 +238,24 @@ export function createApp({ store, codex, engine, webDirectory }) {
     reply(res, chat.id);
   });
 
-  app.post('/api/chats/:id/references', (req, res, next) => {
+  app.post('/api/chats/:id/references', async (req, res) => {
     getChat(req.params.id);
-    upload(req, res, next);
-  }, async (req, res) => {
-    if (!req.files?.length) invalid('Добавьте хотя бы один файл.');
-    const references = [];
-    for (const file of req.files) references.push(await referenceFromUpload(file, req.params.id));
-    const chat = getChat(req.params.id);
-    chat.references.push(...references);
-    save(chat, references.map(({ id }, index) => ({ id, bytes: req.files[index].buffer })));
-    res.status(201).json({ references });
+    if (uploadBusy) throw new ApiError(409, 'UPLOAD_BUSY', 'Другая загрузка ещё выполняется. Повторите запрос.');
+    uploadBusy = true;
+    try {
+      await new Promise((resolve, reject) => upload(req, res, error => error ? reject(error) : resolve()));
+      if (!req.files?.length) invalid('Добавьте хотя бы один файл.');
+      const op = operation(req, `upload:${req.params.id}`, req.files.map(file => [file.originalname, hash(file.buffer)]));
+      if (op.replay) return res.status(201).json({ references: op.replay });
+      const references = [];
+      for (const file of req.files) references.push(await referenceFromUpload(file, req.params.id));
+      const chat = getChat(req.params.id);
+      chat.references.push(...references);
+      save(chat, references.map(({ id }, index) => ({ id, bytes: req.files[index].buffer })), op.record?.(references));
+      res.status(201).json({ references });
+    } finally {
+      uploadBusy = false;
+    }
   });
 
   app.get('/api/chats/:id/references/:refId/file', (req, res) => {
@@ -176,60 +264,76 @@ export function createApp({ store, codex, engine, webDirectory }) {
   });
 
   app.post('/api/chats/:id/generate', async (req, res) => {
-    const chat = getChat(req.params.id);
-    const brief = plainText(req.body?.brief, 30_000, 'описание');
-    const references = selectedReferences(chat, req.body.references);
-    const base = req.body.baseMessageId == null ? null : findAssistant(chat, req.body.baseMessageId);
-    const previousPrompt = base && { promptEn: base.promptEn, promptRu: base.promptRu };
-    const images = references.map(({ id }) => fileFor(store, chat, id));
-    const instruction = engine.buildGenerationRequest({
-      brief, previousPrompt, references: images.map(({ name }, index) => ({ name, role: references[index].role })),
+    const op = operation(req, `generate:${req.params.id}`, req.body ?? null);
+    if (op.replay) return reply(res, op.replay);
+    await withCodex(async () => {
+      const chat = getChat(req.params.id);
+      const brief = plainText(req.body?.brief, 30_000, 'описание');
+      const references = selectedReferences(chat, req.body.references);
+      const base = req.body.baseMessageId == null ? null : findAssistant(chat, req.body.baseMessageId);
+      const previousPrompt = base && previousPromptFor(base, req.body);
+      const bytes = references.reduce((sum, { id }) => sum + chat.references.find(ref => ref.id === id).bytes, 0);
+      if (bytes > MAX_BATCH) throw new ApiError(413, 'BATCH_TOO_LARGE', 'Общий размер референсов превышает 40 МиБ.');
+      const images = references.map(({ id }) => fileFor(store, chat, id));
+      const instruction = engine.buildGenerationRequest({
+        brief, previousPrompt, references: images.map(({ name }, index) => ({ name, role: references[index].role })),
+      });
+      const result = await runCodex(codex, instruction, engine.generationSchema, images, validGeneration);
+      const latest = getChat(chat.id);
+      if (base) checkRevision(findAssistant(latest, base.id), base.revision);
+      const { promptEn, promptRu, assumptionsRu } = result;
+      latest.messages.push(
+        { id: randomUUID(), role: 'user', createdAt: now(), text: brief, references },
+        { id: randomUUID(), role: 'assistant', createdAt: now(), promptEn, promptRu, assumptionsRu, references, translationStale: false, revision: 0 },
+      );
+      save(latest, [], op.record?.(latest.id));
+      reply(res, latest.id);
     });
-    const result = await runCodex(codex, instruction, engine.generationSchema, images, validGeneration);
-    const latest = getChat(chat.id);
-    const { promptEn, promptRu, assumptionsRu } = result;
-    latest.messages.push(
-      { id: randomUUID(), role: 'user', createdAt: now(), text: brief, references },
-      { id: randomUUID(), role: 'assistant', createdAt: now(), promptEn, promptRu, assumptionsRu, references, translationStale: false },
-    );
-    save(latest);
-    reply(res, latest.id);
   });
 
   app.patch('/api/chats/:id/messages/:messageId', (req, res) => {
     const chat = getChat(req.params.id);
     const message = findAssistant(chat, req.params.messageId);
-    const { promptEn, promptRu } = req.body || {};
+    checkRevision(message, req.body?.revision);
+    const { promptEn, promptRu, sourceLang } = req.body || {};
     if (promptEn === undefined && promptRu === undefined) invalid('Укажите текст для правки.');
+    const changed = [];
     for (const [key, value] of Object.entries({ promptEn, promptRu })) {
       if (value === undefined) continue;
       plainText(value, 50_000, key, true);
-      if (message[key] !== value) message.translationStale = true;
+      if (message[key] !== value) changed.push(key);
       message[key] = value;
     }
-    save(chat);
+    if (changed.length) {
+      message.translationStale = true;
+      const field = changed.length === 1 ? changed[0] : sourceField(sourceLang);
+      message.sourceLang = field === 'promptEn' ? 'en' : 'ru';
+      message.revision++;
+      save(chat);
+    }
     reply(res, chat.id);
   });
 
-  app.post('/api/chats/:id/messages/:messageId/translate', async (req, res) => {
+  app.post('/api/chats/:id/messages/:messageId/translate', (req, res) => withCodex(async () => {
     const chat = getChat(req.params.id);
     const snapshot = findAssistant(chat, req.params.messageId);
-    const sourceLang = req.body?.sourceLang;
-    if (sourceLang !== 'en' && sourceLang !== 'ru') invalid('Укажите язык исходного текста.');
+    checkRevision(snapshot, req.body?.revision);
+    const sourceLang = req.body.sourceLang;
+    sourceField(sourceLang);
     const text = plainText(req.body.text, 50_000, 'исходный текст');
     const instruction = engine.buildTranslationRequest({ sourceLang, text });
     const { translation } = await runCodex(codex, instruction, engine.translationSchema, [], result => validPrompt(result?.translation));
     const latest = getChat(chat.id);
     const message = findAssistant(latest, snapshot.id);
-    if (message.promptEn !== snapshot.promptEn || message.promptRu !== snapshot.promptRu) {
-      throw new ApiError(409, 'EDIT_CONFLICT', 'Текст изменился во время перевода. Повторите перевод.');
-    }
+    checkRevision(message, snapshot.revision);
     message.promptEn = sourceLang === 'en' ? text : translation;
     message.promptRu = sourceLang === 'ru' ? text : translation;
     message.translationStale = false;
+    delete message.sourceLang;
+    message.revision++;
     save(latest);
     reply(res, latest.id);
-  });
+  }));
 
   app.get('/api/chats/:id/messages/:messageId/export', (req, res) => {
     const chat = getChat(req.params.id);
