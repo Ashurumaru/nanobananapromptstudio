@@ -419,3 +419,135 @@ details:not(.chat-actions)[open] > summary::before { content: 'в€’'; }
   .studio-masthead { padding-inline: 9px; }
   .studio-navigation button { font-size: .78rem; padding-inline: .3rem; }
 }
+
+/* The brief and the art share a single surface. The output takes its place after generation. */
+:root {
+  --sheet: #eee7ee;
+  --field: #fcf8f5;
+  --mist: #b9a6c3;
+}
+:root[data-studio-theme="light"] {
+  --sheet: #f1eaf2;
+  --field: #fffdfb;
+  --mist: #c9b9d0;
+}
+:root[data-studio-theme="dark"] {
+  --sheet: #332b39;
+  --field: #28232d;
+  --mist: #67516e;
+}
+.studio-main { padding-top: clamp(16px, 4vw, 52px); }
+.studio-main .workspace {
+  isolation: isolate;
+  position: relative;
+  grid-template: "heading art" auto "brief art" 1fr / minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: .85rem 0;
+  overflow: hidden;
+  padding: clamp(16px, 3.6vw, 46px);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 84% 87%, var(--mist), transparent 65%), var(--sheet);
+}
+.workspace-heading {
+  grid-area: heading;
+  min-width: 0;
+  padding: 0 0 .85rem;
+}
+.workspace-heading h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: clamp(1.65rem, 3vw, 2.7rem);
+}
+.studio-input { grid-area: brief; }
+.studio-art {
+  grid-area: art;
+  position: absolute;
+  inset: calc(-1 * clamp(16px, 3.6vw, 46px)) calc(-1 * clamp(16px, 3.6vw, 46px)) calc(-1 * clamp(16px, 3.6vw, 46px)) -4rem;
+  z-index: -1;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: transparent;
+  clip-path: polygon(19% 0, 100% 0, 100% 100%, 0 100%);
+  mask-image: linear-gradient(112deg, transparent 5%, #000 34%), linear-gradient(#000 75%, transparent);
+  mask-composite: intersect;
+}
+.studio-art img { object-position: 67% 40%; }
+.studio-main[data-has-result="true"] .workspace,
+.studio-main:has(.studio-output) .workspace {
+  grid-template: "heading heading" auto "output brief" 1fr / minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1.15rem clamp(16px, 3vw, 36px);
+  background: var(--sheet);
+}
+.studio-main:has(.studio-output) .workspace-heading h1 { font-size: clamp(1.45rem, 2.4vw, 2.05rem); }
+:root[data-studio-art="off"] .studio-main[data-has-result="false"]:not(:has(.studio-output)) .workspace {
+  grid-template: "heading" auto "brief" auto / minmax(0, 1fr);
+  max-width: 46rem;
+  margin-inline: auto;
+  background: var(--sheet);
+}
+.studio-output {
+  grid-area: output;
+  border-radius: 8px;
+}
+.studio-main :is(#brief, .prompt-text, .reference-role input) {
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--field);
+  box-shadow: inset 0 -2px var(--mist);
+}
+.studio-main :is(textarea, input, .drop):focus-within { border-color: var(--studio-focus); }
+.studio-main .drop {
+  background: color-mix(in srgb, var(--field) 74%, transparent);
+  border-radius: 8px;
+  padding: .35rem .6rem;
+}
+.studio-main .drop.dragging { background: var(--wash); }
+.studio-main .reference { border-radius: 8px; background: var(--field); }
+.studio-main .reference .preview { border-radius: 7px 7px 0 0; }
+.studio-main .reference-heading { margin-top: 1rem; }
+.studio-main .generate { border-radius: 8px; }
+.studio-main .result-toolbar {
+  justify-content: flex-start;
+  padding: .35rem;
+  border-block: 1px solid var(--rule);
+}
+.result-toolbar > .quiet { margin-inline-start: auto; }
+.result-toolbar .version { font-size: .8rem; }
+.result-toolbar .version select { min-height: 40px; }
+.studio-main .result-actions > button { border: 0; border-radius: 6px; background: var(--wash); }
+.result-body > section[aria-label="Пакет для переноса"] { padding-block: .65rem; border-block: 1px solid var(--rule); }
+.chat-rows > li[data-current="true"], .studio-settings fieldset, .studio-dialog { background-color: var(--sheet); }
+.studio-settings fieldset { padding-inline: .75rem; }
+
+@media (max-width: 740px) {
+  .studio-main .workspace,
+  .studio-main[data-has-result="true"] .workspace,
+  .studio-main:has(.studio-output) .workspace {
+    grid-template: "heading" auto "output" auto "brief" auto "art" auto / minmax(0, 1fr);
+    gap: .75rem;
+  }
+  .studio-main:not(:has(.studio-output)) .workspace {
+    grid-template: "heading" auto "brief" auto "art" auto / minmax(0, 1fr);
+  }
+  .studio-art {
+    position: relative;
+    inset: auto;
+    width: calc(100% + 32px);
+    margin: -.35rem -16px -16px;
+    aspect-ratio: 2.65;
+    clip-path: polygon(0 22%, 100% 0, 100% 100%, 0 100%);
+    mask-image: linear-gradient(180deg, transparent, #000 55%);
+  }
+  .studio-art img { object-position: 58% 25%; }
+  .studio-main .result-toolbar > .quiet { margin-inline-start: auto; padding-inline: .55rem; }
+  .result-toolbar :is(.copy-label, .version > span) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

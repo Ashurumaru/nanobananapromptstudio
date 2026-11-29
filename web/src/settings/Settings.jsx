@@ -28,13 +28,13 @@ export function useStudioSettings() {
 }
 
 export function useStudioScreen() {
-  const [screen, update] = useState(() => {
+  const [screen, update] = useState('editor')
+  useEffect(() => {
     try {
       const value = localStorage.getItem('studio-screen')
-      if (value === 'chats' || value === 'settings') return value
+      if (value === 'chats' || value === 'settings') update(value)
     } catch { /* optional browser storage */ }
-    return 'editor'
-  })
+  }, [])
   function setScreen(value) {
     update(value)
     try { localStorage.setItem('studio-screen', value) } catch { /* optional browser storage */ }

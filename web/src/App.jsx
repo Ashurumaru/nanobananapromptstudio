@@ -548,12 +548,57 @@ export function App() {
       <Settings preferences={preferences} health={health} checkHealth={checkHealth} openChats={() => setScreen('chats')} />
     </main>}
     <main hidden={screen !== 'editor'} className="studio-main" data-has-result={Boolean(result)}>
-      <header className="workspace-heading">
-        <div className="studio-heading-copy">
-          <h1 ref={workspaceTitle} tabIndex={-1}>{chat?.title || 'Редактор промпта'}</h1>
-        </div>
-      </header>
       <div className="workspace">
+        <header className="workspace-heading">
+          <h1 ref={workspaceTitle} tabIndex={-1} title={chat?.title || undefined}>{chat?.title === 'Новый чат' ? 'Редактор промпта' : chat?.title || 'Редактор промпта'}</h1>
+        </header>
+        {(result || job || loading) && <div className="studio-output">
+          <section className="panel result" aria-labelledby="result-heading" aria-busy={loading}>
+            <header className="panel-heading"><h2 id="result-heading">Промпт</h2></header>
+            {result ? <div className="panel-body result-body">
+              <div className="result-toolbar">
+                {results.length > 1 && <label className="version"><span>Версия</span>
+                  <select disabled={Boolean(job)} value={result.id} onChange={event => {
+                    const id = event.target.value
+                    setSelections(previous => ({ ...previous, [active]: id }))
+                    setError(null)
+                    setNotice(drafts[composerId] ? 'Черновик оставлен у предыдущей версии промпта.' : '')
+                  }}>{results.map((item, index) => <option key={item.id} value={item.id}>Промпт {index + 1}</option>)}</select>
+                </label>}
+                <div className="languages studio-segments" role="group" aria-label="Язык промпта">
+                  <button type="button" aria-pressed={lang === 'en'} disabled={Boolean(job)} onClick={() => setLang('en')}>EN</button>
+                  <button type="button" aria-pressed={lang === 'ru'} disabled={Boolean(job)} onClick={() => setLang('ru')}>RU</button>
+                </div>
+                <button className="quiet" type="button" disabled={!value || Boolean(job)} onClick={() => run('Копируем…', async () => {
+                  await navigator.clipboard.writeText(value)
+                  setNotice('Промпт скопирован.')
+                })}><Icon name="copy" /> <span className="copy-label">Копировать</span></button>
+              </div>
+              {dirty && <p className="stale" role="status">Есть несохранённые изменения.</p>}
+              {result.translationStale && <p className="stale" role="status">Перевод устарел.</p>}
+              <textarea className="prompt-text" aria-label={lang === 'en' ? 'Промпт на английском' : 'Промпт на русском'}
+                lang={lang} maxLength={50_000} value={value} disabled={Boolean(job)} onChange={event => changePrompt(event.target.value)} />
+              <div className="result-actions">
+                <button disabled={!dirty || Boolean(job)} onClick={save}>Сохранить</button>
+                <button disabled={!authorized || !value.trim() || Boolean(job)} onClick={translate}>
+                  {lang === 'en' ? 'Перевести на русский' : 'Перевести на английский'}</button>
+                <Refinement key={'refinement-' + editId} api={studioFeatures} chatId={active} base={result}
+                  references={result.references.map(({ id, role }) => ({
+                    id, role, name: chat.references.find(item => item.id === id)?.name ?? id,
+                  }))}
+                  versionLabel={'Промпт ' + (results.indexOf(result) + 1)}
+                  disabled={!authorized || dirty || Boolean(job)} run={run} onApplied={acceptRefinement} />
+              </div>
+              {dirty && <p>Сохраните изменения, чтобы уточнить эту версию.</p>}
+              <PackageTransfer key={'package-' + editId} api={studioFeatures} chatId={active} messageId={result.id}
+                disabled={Boolean(job)} dirty={dirty} canTranslate={authorized} run={run}
+                beforeInspect={saveForTransfer} onTranslate={translateForTransfer} onDownload={downloadPackage} />
+              <PromptSources result={result} messages={chat.messages} />
+              {result.assumptionsRu?.length > 0 && <details><summary>Что добавила модель</summary><ul>{result.assumptionsRu.map((item, index) =>
+                <li key={index}>{item}</li>)}</ul></details>}
+            </div> : <EmptyPrompt loading={loading} />}
+          </section>
+        </div>}
         <div className="studio-input">
           <div className="feedback" aria-live="polite">{job || (loading ? 'Восстанавливаем историю…' : notice)}</div>
           {visibleError && <div className="error" role="alert">{error.message}{!error.scope && summaries.length === 0 &&
@@ -586,53 +631,6 @@ export function App() {
           </form>
         </div>
         {!result && <div className="studio-art" aria-hidden="true"><img src="/marble-ridge.webp" alt="" /></div>}
-        {(result || job || loading) && <div className="studio-output">
-          <section className="panel result" aria-labelledby="result-heading" aria-busy={loading}>
-            <header className="panel-heading"><h2 id="result-heading">Промпт</h2></header>
-            {result ? <div className="panel-body result-body">
-              <PromptSources result={result} messages={chat.messages} />
-              {results.length > 1 && <label className="version">Версия
-                <select disabled={Boolean(job)} value={result.id} onChange={event => {
-                  const id = event.target.value
-                  setSelections(previous => ({ ...previous, [active]: id }))
-                  setError(null)
-                  setNotice(drafts[composerId] ? 'Черновик оставлен у предыдущей версии промпта.' : '')
-                }}>{results.map((item, index) => <option key={item.id} value={item.id}>Промпт {index + 1}</option>)}</select>
-              </label>}
-              <div className="result-toolbar">
-                <div className="languages studio-segments" role="group" aria-label="Язык промпта">
-                  <button type="button" aria-pressed={lang === 'en'} disabled={Boolean(job)} onClick={() => setLang('en')}>EN</button>
-                  <button type="button" aria-pressed={lang === 'ru'} disabled={Boolean(job)} onClick={() => setLang('ru')}>RU</button>
-                </div>
-                <button className="quiet" type="button" disabled={!value || Boolean(job)} onClick={() => run('Копируем…', async () => {
-                  await navigator.clipboard.writeText(value)
-                  setNotice('Промпт скопирован.')
-                })}><Icon name="copy" /> Копировать</button>
-              </div>
-              {dirty && <p className="stale" role="status">Есть несохранённые изменения.</p>}
-              {result.translationStale && <p className="stale" role="status">Перевод устарел.</p>}
-              <textarea className="prompt-text" aria-label={lang === 'en' ? 'Промпт на английском' : 'Промпт на русском'}
-                lang={lang} maxLength={50_000} value={value} disabled={Boolean(job)} onChange={event => changePrompt(event.target.value)} />
-              <div className="result-actions">
-                <button disabled={!authorized || !value.trim() || Boolean(job)} onClick={translate}>
-                  {lang === 'en' ? 'Перевести на русский' : 'Перевести на английский'}</button>
-                <button disabled={!dirty || Boolean(job)} onClick={save}>Сохранить</button>
-              </div>
-              {dirty && <p>Сохраните изменения, чтобы уточнить эту версию.</p>}
-              <Refinement key={'refinement-' + editId} api={studioFeatures} chatId={active} base={result}
-                references={result.references.map(({ id, role }) => ({
-                  id, role, name: chat.references.find(item => item.id === id)?.name ?? id,
-                }))}
-                versionLabel={'Промпт ' + (results.indexOf(result) + 1)}
-                disabled={!authorized || dirty || Boolean(job)} run={run} onApplied={acceptRefinement} />
-              <PackageTransfer key={'package-' + editId} api={studioFeatures} chatId={active} messageId={result.id}
-                disabled={Boolean(job)} dirty={dirty} canTranslate={authorized} run={run}
-                beforeInspect={saveForTransfer} onTranslate={translateForTransfer} onDownload={downloadPackage} />
-              {result.assumptionsRu?.length > 0 && <details><summary>Что добавила модель</summary><ul>{result.assumptionsRu.map((item, index) =>
-                <li key={index}>{item}</li>)}</ul></details>}
-            </div> : <EmptyPrompt loading={loading} />}
-          </section>
-        </div>}
       </div>
       {chat?.messages.length > 0 && <details className="history">
         <summary>История запросов</summary>
