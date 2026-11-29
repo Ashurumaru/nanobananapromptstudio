@@ -1,5 +1,7 @@
-import React, { useEffect, useId, useRef, useState } from 'react'
-import { api } from './api'
+﻿import React, { useEffect, useId, useRef, useState } from 'react'
+import { api, studioFeatures } from './api'
+import { Refinement } from './features/Refinement'
+import { PackageTransfer } from './features/PackageTransfer'
 
 const emptyDraft = { brief: '', items: [] }
 const roles = ['персонаж', 'композиция', 'свет', 'стиль', 'фон']
@@ -267,21 +269,38 @@ export function App() {
   const activeId = useRef(active)
   activeId.current = active
 
-  function download() {
-    void run('Готовим ZIP…', async () => {
-      if (dirty) {
-        accept((await api.save(active, result.id, edit)).chat)
-        clearEdits()
-      }
-      const blob = await api.export(active, result.id)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'nano-banana-' + result.id + '.zip'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
-      setNotice('ZIP скачан.')
-    })
+  async function saveForTransfer() {
+    if (!dirty) return
+    accept((await api.save(active, result.id, { ...edit, revision: result.revision, sourceLang: lang })).chat)
+    clearEdits()
+  }
+
+  async function translateForTransfer(sourceLang) {
+    const target = sourceLang === 'en' ? 'ru' : 'en'
+    if (Object.hasOwn(edit, promptKey[target]) &&
+        !window.confirm('Заменить несохранённый текст переводом?')) return false
+    const field = promptKey[sourceLang]
+    const text = edit[field] ?? result[field]
+    if (!text.trim()) throw new Error('Введите исходный текст для перевода.')
+    accept((await api.translate(active, result.id, { sourceLang, text, revision: result.revision })).chat)
+    clearEdits()
+    setNotice('Перевод обновлён.')
+  }
+
+  function downloadPackage(blob) {
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'nano-banana-' + result.id + '.zip'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setNotice('ZIP скачан.')
+  }
+
+  function acceptRefinement({ chat: updated, messageId }) {
+    accept(updated)
+    setSelections(previous => ({ ...previous, [updated.id]: messageId }))
+    setNotice('Уточнение сохранено.')
   }
 
   const visibleError = error && (!error.scope || error.scope === active)
@@ -355,8 +374,17 @@ export function App() {
               <button disabled={!authorized || !value.trim() || Boolean(job)} onClick={translate}>
                 {lang === 'en' ? 'Перевести на русский' : 'Перевести на английский'}</button>
               <button disabled={!dirty || Boolean(job)} onClick={save}>Сохранить</button>
-              <button className="primary" disabled={Boolean(job)} onClick={download}>Скачать ZIP</button>
             </div>
+            {dirty && <p>Сохраните изменения, чтобы уточнить эту версию.</p>}
+            <Refinement key={'refinement-' + editId} api={studioFeatures} chatId={active} base={result}
+              references={result.references.map(({ id, role }) => ({
+                id, role, name: chat.references.find(item => item.id === id)?.name ?? id,
+              }))}
+              versionLabel={'Промпт ' + (results.indexOf(result) + 1)}
+              disabled={!authorized || dirty || Boolean(job)} run={run} onApplied={acceptRefinement} />
+            <PackageTransfer key={'package-' + editId} api={studioFeatures} chatId={active} messageId={result.id}
+              disabled={Boolean(job)} canTranslate={authorized} run={run}
+              beforeInspect={saveForTransfer} onTranslate={translateForTransfer} onDownload={downloadPackage} />
             {result.assumptionsRu?.length > 0 && <details><summary>Допущения Codex</summary><ul>{result.assumptionsRu.map((item, index) =>
               <li key={index}>{item}</li>)}</ul></details>}
           </div> : <div className="empty-result">

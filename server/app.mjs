@@ -2,7 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
-import { strToU8, zipSync } from 'fflate';
+import { buildPackage, createRefinements, inspectPackage, StudioFeatureError } from './studio-features.mjs';
 import { join } from 'node:path';
 
 const MAX_FILES = 12;
@@ -139,6 +139,27 @@ export function createApp({ store, codex, engine, webDirectory }) {
   const save = (chat, files) => store.save({ ...chat, updatedAt: now() }, files);
   const reply = (res, id) => res.json({ chat: getChat(id) });
 
+  const refinements = createRefinements({
+    getChat,
+    readFile: store.file,
+    updateChat(id, mutate) {
+      const chat = getChat(id);
+      const result = mutate(chat);
+      if (result.changed) save(chat);
+      return result;
+    },
+    generate({ brief, base, images, references }) {
+      const instruction = engine.buildGenerationRequest({
+        brief,
+        previousPrompt: base.translationStale && base.sourceLang === 'ru'
+          ? { promptEn: '', promptRu: base.promptRu }
+          : { promptEn: base.promptEn, promptRu: base.translationStale ? '' : base.promptRu },
+        references: images.map(({ name }, index) => ({ name, role: references[index].role })),
+      });
+      return runCodex(codex, instruction, engine.generationSchema, images, validGeneration);
+    },
+  });
+
   app.get('/api/health', async (req, res) => res.json({ ok: true, codex: await codex.status() }));
   app.get('/api/chats', (req, res) => {
     res.json({ chats: store.all().map(summary).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
@@ -231,22 +252,34 @@ export function createApp({ store, codex, engine, webDirectory }) {
     reply(res, latest.id);
   });
 
-  app.get('/api/chats/:id/messages/:messageId/export', (req, res) => {
+  const messageRoute = '/api/chats/:id/messages/:messageId';
+  app.post(messageRoute + '/refinement/preview', async (req, res) => {
+    const { id, messageId } = req.params;
+    res.json(await refinements.preview(id, messageId, req.body?.brief, req.body?.baseRevision));
+  });
+  app.post(messageRoute + '/refinement/apply', (req, res) => {
+    const { id, messageId } = req.params;
+    const applied = refinements.apply(id, messageId, req.body?.previewId);
+    res.json({ chat: getChat(id), messageId: applied.messageId });
+  });
+
+  app.get(messageRoute + '/package', (req, res) => {
+    const chat = getChat(req.params.id);
+    res.json(inspectPackage(chat, findAssistant(chat, req.params.messageId), store.file));
+  });
+  app.post(messageRoute + '/package', (req, res) => {
+    const { version, allowStale } = req.body ?? {};
+    if (typeof version !== 'string' || typeof allowStale !== 'boolean') invalid('Сначала проверьте пакет.');
     const chat = getChat(req.params.id);
     const message = findAssistant(chat, req.params.messageId);
-    const entries = {
-      'prompt.en.txt': strToU8(message.promptEn),
-      'prompt.ru.txt': strToU8(message.promptRu),
-    };
-    const references = message.references.map(({ id, role }, index) => {
-      const { name, mimeType, bytes } = fileFor(store, chat, id);
-      const number = index + 1;
-      const path = `references/${String(number).padStart(2, '0')}-${name}`;
-      entries[path] = bytes;
-      return { number, id, role, path, name, mimeType };
-    });
-    entries['manifest.json'] = strToU8(JSON.stringify({ references }, null, 2));
-    res.attachment(`prompt-${message.id}.zip`).send(Buffer.from(zipSync(entries, { level: 0 })));
+    const zip = buildPackage(chat, message, store.file, { version, allowStale });
+    res.attachment(`prompt-${message.id}.zip`).send(zip);
+  });
+  app.get(messageRoute + '/export', (req, res) => {
+    const chat = getChat(req.params.id);
+    const message = findAssistant(chat, req.params.messageId);
+    const zip = buildPackage(chat, message, store.file);
+    res.attachment(`prompt-${message.id}.zip`).send(zip);
   });
 
   app.use('/api', () => missing('Маршрут не найден.'));
@@ -256,7 +289,7 @@ export function createApp({ store, codex, engine, webDirectory }) {
   }
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
-    if (error instanceof ApiError) {
+    if (error instanceof ApiError || error instanceof StudioFeatureError) {
       return res.status(error.status).json({ error: { code: error.code, message: error.message } });
     }
     if (error.code === 'LIMIT_FILE_SIZE' || error.status === 413) {

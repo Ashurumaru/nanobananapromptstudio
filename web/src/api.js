@@ -1,3 +1,5 @@
+import { createStudioFeatureApi } from './features/api'
+
 const json = (method, data) => ({
   method,
   headers: { 'Content-Type': 'application/json' },
@@ -31,3 +33,5 @@ export const api = {
   translate: (id, message, data) => request(messagePath(id, message) + '/translate', json('POST', data)),
   export: (id, message) => request(messagePath(id, message) + '/export', undefined, true),
 }
+
+export const studioFeatures = createStudioFeatureApi(request)
