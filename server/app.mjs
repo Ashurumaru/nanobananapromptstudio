@@ -314,26 +314,30 @@ export function createApp({ store, codex, engine, webDirectory }) {
     reply(res, chat.id);
   });
 
-  app.post('/api/chats/:id/messages/:messageId/translate', (req, res) => withCodex(async () => {
-    const chat = getChat(req.params.id);
-    const snapshot = findAssistant(chat, req.params.messageId);
-    checkRevision(snapshot, req.body?.revision);
-    const sourceLang = req.body.sourceLang;
-    sourceField(sourceLang);
-    const text = plainText(req.body.text, 50_000, 'исходный текст');
-    const instruction = engine.buildTranslationRequest({ sourceLang, text });
-    const { translation } = await runCodex(codex, instruction, engine.translationSchema, [], result => validPrompt(result?.translation));
-    const latest = getChat(chat.id);
-    const message = findAssistant(latest, snapshot.id);
-    checkRevision(message, snapshot.revision);
-    message.promptEn = sourceLang === 'en' ? text : translation;
-    message.promptRu = sourceLang === 'ru' ? text : translation;
-    message.translationStale = false;
-    delete message.sourceLang;
-    message.revision++;
-    save(latest);
-    reply(res, latest.id);
-  }));
+  app.post('/api/chats/:id/messages/:messageId/translate', async (req, res) => {
+    const op = operation(req, `translate:${req.params.id}:${req.params.messageId}`, req.body ?? null);
+    if (op.replay) return reply(res, op.replay);
+    await withCodex(async () => {
+      const chat = getChat(req.params.id);
+      const snapshot = findAssistant(chat, req.params.messageId);
+      checkRevision(snapshot, req.body?.revision);
+      const sourceLang = req.body.sourceLang;
+      sourceField(sourceLang);
+      const text = plainText(req.body.text, 50_000, 'исходный текст');
+      const instruction = engine.buildTranslationRequest({ sourceLang, text });
+      const { translation } = await runCodex(codex, instruction, engine.translationSchema, [], result => validPrompt(result?.translation));
+      const latest = getChat(chat.id);
+      const message = findAssistant(latest, snapshot.id);
+      checkRevision(message, snapshot.revision);
+      message.promptEn = sourceLang === 'en' ? text : translation;
+      message.promptRu = sourceLang === 'ru' ? text : translation;
+      message.translationStale = false;
+      delete message.sourceLang;
+      message.revision++;
+      save(latest, [], op.record?.(latest.id));
+      reply(res, latest.id);
+    });
+  });
 
   app.get('/api/chats/:id/messages/:messageId/export', (req, res) => {
     const chat = getChat(req.params.id);

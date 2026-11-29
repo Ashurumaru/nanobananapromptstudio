@@ -396,7 +396,10 @@ export function App() {
     if (result.translationStale && result.sourceLang && lang !== result.sourceLang && !Object.hasOwn(edit, field) &&
         !window.confirm('Открыт устаревший перевод. Использовать его как источник и заменить актуальный текст?')) return
     void run('Codex переводит промпт…', async () => {
-      accept((await api.translate(active, result.id, { sourceLang: lang, text: value, revision })).chat)
+      const payload = { sourceLang: lang, text: value, revision }
+      const signature = JSON.stringify(['translate', active, result.id, payload])
+      const translated = await retry(signature, key => api.translate(active, result.id, payload, key))
+      accept(translated.chat)
       clearEdits()
       if (active === activeId.current) setLang(target)
       setNotice('Перевод обновлён.')
@@ -427,6 +430,7 @@ export function App() {
   function recoverConflict() {
     void run('Загружаем актуальную версию…', async () => {
       const { chat: latest } = await api.chat(active)
+      setSelections(previous => ({ ...previous, [active]: result.id }))
       accept(latest)
       if (!dirty) {
         setNotice('Актуальная версия загружена. Проверьте текст перед повтором.')

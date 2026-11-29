@@ -41,6 +41,6 @@ export const api = {
   },
   generate: (id, data, key) => request(chatPath(id) + '/generate', repeatable(json('POST', data), key)),
   save: (id, message, data) => request(messagePath(id, message), json('PATCH', data)),
-  translate: (id, message, data) => request(messagePath(id, message) + '/translate', json('POST', data)),
+  translate: (id, message, data, key) => request(messagePath(id, message) + '/translate', repeatable(json('POST', data), key)),
   export: (id, message) => request(messagePath(id, message) + '/export', undefined, true),
 }

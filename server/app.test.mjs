@@ -161,7 +161,14 @@ test('chat history, checked uploads, frozen export order and atomic translation'
   await data(path + '/generate', 'POST', { ...replacement, baseSource: { lang: 'ru', text: 'Правка «МЯТА 42»' } });
   assert.deepEqual(generationInput.previousPrompt, { promptEn: '', promptRu: 'Правка «МЯТА 42»' });
   translationRequest.revision = 2;
-  const translated = (await data(messagePath + '/translate', 'POST', translationRequest)).chat.messages[1];
+  const translationKey = randomUUID();
+  const beforeTranslation = calls;
+  const lostTranslation = await request(messagePath + '/translate', 'POST', translationRequest, translationKey);
+  assert.equal(lostTranslation.status, 200);
+  await lostTranslation.body.cancel();
+  const translated = (await data(messagePath + '/translate', 'POST', translationRequest, translationKey)).chat.messages[1];
+  assert.equal(calls, beforeTranslation + 1);
+  assert.equal(translated.revision, 3);
   assert.equal(translated.promptEn, 'translated «МЯТА 42»');
   assert.equal(translated.promptRu, translationRequest.text);
   assert.equal(translated.translationStale, false);
