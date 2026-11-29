@@ -7,10 +7,7 @@
   },
   "scripts": {
     "start": "node server/index.mjs",
-    "server": "node server/index.mjs",
-    "dev": "concurrently -k \"npm run server\" \"npm --prefix web run dev\"",
-    "setup:web": "npm --prefix web ci",
-    "build": "npm --prefix web run build",
+    "build": "next build",
     "check": "node --check server/index.mjs && npm test",
     "test": "node --test server/*.test.mjs prompt-engine/*.test.mjs"
   },
@@ -18,9 +15,9 @@
     "express": "^5.3.0",
     "fflate": "^0.8.2",
     "multer": "^2.1.1",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "sharp": "^0.35.6"
-  },
-  "devDependencies": {
-    "concurrently": "^9.2.1"
   }
 }

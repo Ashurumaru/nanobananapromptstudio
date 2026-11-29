@@ -137,72 +137,55 @@ details:not(.chat-actions)[open] > summary::before { content: 'в€’'; }
   border-bottom: 2px solid var(--studio-accent);
   content: "";
 }
-.studio-navigation .studio-new { border-color: #766a7c; white-space: nowrap; }
+.studio-navigation .studio-new { border-color: transparent; background: #38313e; white-space: nowrap; }
 .studio-masthead .connection { justify-self: end; padding: 0; border: 0; color: #ddd0df; font-size: .75rem; }
 .studio-masthead .connection button { min-height: 32px; margin-inline-start: 8px; font-size: .75rem; }
 .dot { width: 6px; height: 6px; flex: none; }
 .dot.ready { background: #ddc1e8; }
 
 .studio-main, .studio-subpage {
-  --gutter: clamp(22px, 4vw, 58px);
-  width: min(100%, 1440px);
-  padding: 0 var(--gutter) 56px;
+  width: min(100%, 1160px);
+  margin-inline: auto;
+  padding: 0 clamp(16px, 4vw, 55px) 56px;
 }
 .workspace-heading {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  min-height: clamp(255px, 26vw, 370px);
-  margin-inline: calc(-1 * var(--gutter));
-  padding: 28px var(--gutter);
-  background: radial-gradient(ellipse at 25% 90%, var(--wash), transparent 70%), var(--studio-paper);
+  padding-block: clamp(20px, 4vw, 52px) 16px;
   border-bottom: 1px solid var(--rule);
 }
-.studio-heading-copy { width: 51%; }
 .workspace-heading h1, .studio-subpage h1 {
   margin: 0;
-  font: 400 clamp(50px, 7.2vw, 111px)/.88 var(--studio-serif);
-  letter-spacing: -.059em;
+  font: 400 clamp(1.85rem, 3.3vw, 3.15rem)/1.05 var(--studio-serif);
+  letter-spacing: -.035em;
   overflow-wrap: anywhere;
-  text-wrap: balance;
 }
-.workspace-heading h1 em { display: block; font-weight: 400; }
-.workspace-heading p { color: var(--studio-muted); margin-top: 1.05rem; font-size: .8rem; font-weight: 600; letter-spacing: .08em; }
-.studio-main[data-has-result="true"] .workspace-heading { min-height: 170px; }
-.workspace-heading h1:not(:has(em)) { font-size: clamp(34px, 4vw, 62px); line-height: 1.02; }
-.studio-art {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 0 auto;
-  width: 51%;
-  overflow: hidden;
-  clip-path: polygon(12% 0, 100% 0, 100% 100%, 0 100%);
-  background: var(--studio-dark);
-}
-.studio-art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
-[data-has-result="true"] .studio-art img { object-position: 50% 25%; }
-:root[data-studio-art="off"] .studio-art { display: none; }
-:root[data-studio-art="off"] .workspace-heading { min-height: 0; }
-:root[data-studio-art="off"] .studio-heading-copy { width: 100%; }
-
 .studio-main .workspace {
   display: grid;
-  grid-template-columns: minmax(0, .97fr) minmax(0, 1.03fr);
-  gap: 0;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   align-items: start;
+  gap: clamp(20px, 4vw, 54px);
+  padding-top: 20px;
+}
+.studio-main[data-has-result="true"] .workspace {
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+}
+.studio-input, .studio-output { min-width: 0; }
+.studio-output {
   background: var(--surface);
-  border-inline: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
+  border: 1px solid var(--rule);
+  padding: clamp(14px, 2vw, 26px);
 }
-.studio-input, .studio-output { min-width: 0; padding: clamp(18px, 2.6vw, 38px); }
-.studio-output { border-inline-start: 1px solid var(--rule); min-height: 100%; }
-.studio-main[data-has-result="false"] .studio-output {
-  --studio-muted: #d5c8d8;
-  --rule: #524756;
+.studio-art {
+  aspect-ratio: 1.32;
+  overflow: hidden;
   background: var(--studio-dark);
-  color: #fbf2fb;
+  border-radius: 3px;
 }
+.studio-art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 55% 33%; }
+:root[data-studio-art="off"] .studio-art { display: none; }
+:root[data-studio-art="off"] .studio-main[data-has-result="false"] .workspace {
+  grid-template-columns: minmax(0, 38rem);
+}
+.studio-main[data-has-result="false"]:has(.studio-output) .studio-art { display: none; }
 .studio-main .panel { border: 0; border-radius: 0; background: transparent; }
 .studio-main .panel-heading, .studio-main .panel-body { border: 0; padding: 0; }
 .stage-heading, .panel-heading h2 {
@@ -222,7 +205,7 @@ details:not(.chat-actions)[open] > summary::before { content: 'в€’'; }
   padding-top: .9rem;
   border-top: 1px solid var(--rule);
 }
-.reference-heading h3 { font-size: 1rem; }
+.reference-heading h2 { font-size: 1rem; }
 .upload-hint { font-size: .78rem; }
 .studio-main .drop {
   flex-wrap: wrap;
@@ -257,6 +240,7 @@ details:not(.chat-actions)[open] > summary::before { content: 'в€’'; }
 }
 .studio-main .empty-result p { color: var(--studio-muted); margin-top: .85rem; max-width: none; }
 .studio-main .result-body { gap: .85rem; }
+.studio-main .version select { padding-inline: .65rem 2.3rem; }
 .result-body > details, .history { padding-block: .65rem; border-block-start: 1px solid var(--rule); }
 .result-body > section { min-width: 0; overflow-wrap: anywhere; }
 .studio-main .history { margin-top: 1.25rem; overflow-wrap: anywhere; }
@@ -282,9 +266,17 @@ details:not(.chat-actions)[open] > summary::before { content: 'в€’'; }
 .result-toolbar, .result-actions, .studio-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .result-toolbar { justify-content: space-between; }
 .result-actions { justify-content: flex-start; }
+.result-actions button, .result-body > section > button {
+  border-color: transparent;
+  background: var(--wash);
+}
+.result-body > section[aria-label="Пакет для переноса"] > button {
+  background: var(--action);
+  color: var(--action-ink);
+}
 
 .studio-subpage { max-width: 1160px; padding-top: clamp(34px, 6vw, 76px); }
-.studio-subpage h1 { font-size: clamp(46px, 6vw, 84px); line-height: 1; margin-bottom: 1.65rem; }
+.studio-subpage h1 { font-size: clamp(2rem, 4vw, 3.15rem); line-height: 1; margin-bottom: 1.65rem; }
 .studio-chat-list { min-width: 0; }
 .chat-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin-bottom: 1rem; }
 .chat-search { position: relative; flex: 1 1 240px; max-width: 420px; }
@@ -385,6 +377,12 @@ details:not(.chat-actions)[open] > summary::before { content: 'в€’'; }
   .studio-main .references { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 740px) {
+  .workspace-heading h1 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
   .studio-masthead { grid-template-columns: minmax(0, 1fr) auto; gap: 0 .5rem; min-height: 56px; padding: 0 16px; }
   .studio-brand strong { font-size: 1.37rem; }
   .studio-masthead .connection { grid-column: 1 / -1; justify-self: start; padding-block: .25rem .45rem; }
@@ -406,18 +404,12 @@ details:not(.chat-actions)[open] > summary::before { content: 'в€’'; }
     background: var(--studio-dark);
     border-bottom: 1px solid #65576a;
   }
-  .studio-main { --gutter: 16px; }
-  .workspace-heading { min-height: 200px; padding-block: 18px; }
-  .workspace-heading h1 { font-size: clamp(38px, 10vw, 62px); }
-  .workspace-heading h1:not(:has(em)) { font-size: clamp(30px, 7.5vw, 45px); }
-  .workspace-heading p { max-width: 14ch; line-height: 1.35; letter-spacing: .045em; }
-  .studio-main[data-has-result="true"] .workspace-heading { min-height: 138px; }
-  .studio-heading-copy { width: 51%; }
-  .studio-art { width: 48%; }
-  .studio-art img { object-position: 60% 22%; }
-  .studio-main .workspace { grid-template-columns: minmax(0, 1fr); }
-  .studio-input, .studio-output { padding: 16px; }
-  .studio-output { border-inline-start: 0; border-top: 1px solid var(--rule); }
+  .studio-main .workspace, .studio-main[data-has-result="true"] .workspace { grid-template-columns: minmax(0, 1fr); }
+  .studio-art { aspect-ratio: 2.9; }
+  .studio-art img { object-position: 50% 26%; }
+  .studio-output { padding: 14px; }
+  .studio-main .reference .preview { aspect-ratio: 3; }
+  .studio-main .reference-actions button { min-height: 42px; }
   .studio-main .generate { width: 100%; justify-content: space-between; }
   #brief { min-height: 100px; }
   .stage-heading, .panel-heading h2 { font-size: 1.75rem; }

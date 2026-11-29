@@ -4,7 +4,6 @@ import multer from 'multer';
 import sharp from 'sharp';
 import { createHash, randomUUID } from 'node:crypto';
 import { buildPackage, createRefinements, inspectPackage, StudioFeatureError } from './studio-features.mjs';
-import { join } from 'node:path';
 import { registerPreferences } from './preferences.mjs';
 
 const MAX_FILES = 12;
@@ -163,7 +162,7 @@ const validPrompt = value => typeof value === 'string' && value.trim().length > 
 const validGeneration = result => result && validPrompt(result.promptEn) && validPrompt(result.promptRu)
   && Array.isArray(result.assumptionsRu) && result.assumptionsRu.every(value => typeof value === 'string');
 
-export function createApp({ store, codex, engine, webDirectory }) {
+export function createApp({ store, codex, engine, render }) {
   const app = express();
   app.disable('x-powered-by');
   app.use('/api', (req, res, next) => {
@@ -421,10 +420,7 @@ export function createApp({ store, codex, engine, webDirectory }) {
   });
 
   app.use('/api', () => missing('Маршрут не найден.'));
-  if (webDirectory) {
-    app.use(express.static(webDirectory));
-    app.get('/{*path}', (req, res) => res.sendFile(join(webDirectory, 'index.html')));
-  }
+  if (render) app.use((req, res) => render(req, res));
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     if (error instanceof ApiError || error instanceof StudioFeatureError) {

@@ -1,3 +1,5 @@
+'use client'
+
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ChatList, Navigation } from './navigation/Navigation'
 import { Settings, useStudioScreen, useStudioSettings } from './settings/Settings'
@@ -5,7 +7,6 @@ import { api, studioFeatures } from './api'
 import { Refinement } from './features/Refinement'
 import { PackageTransfer } from './features/PackageTransfer'
 import { StudioBrand, EmptyPrompt, PromptSources } from './creative/Studio'
-import marbleRidge from './creative/assets/marble-ridge.webp'
 import { Icon } from './creative/Icon'
 
 const roles = ['персонаж', 'композиция', 'свет', 'стиль', 'фон']
@@ -549,10 +550,8 @@ export function App() {
     <main hidden={screen !== 'editor'} className="studio-main" data-has-result={Boolean(result)}>
       <header className="workspace-heading">
         <div className="studio-heading-copy">
-          <h1 ref={workspaceTitle} tabIndex={-1}>{chat?.title || <>Замысел <em>в кадре</em></>}</h1>
-          {!chat?.title && <p>Промпты для Nano Banana Pro</p>}
+          <h1 ref={workspaceTitle} tabIndex={-1}>{chat?.title || 'Редактор промпта'}</h1>
         </div>
-        <div className="studio-art" aria-hidden="true"><img src={marbleRidge} alt="" /></div>
       </header>
       <div className="workspace">
         <div className="studio-input">
@@ -571,6 +570,10 @@ export function App() {
               <label className="stage-heading" htmlFor="brief">Бриф</label>
               <textarea id="brief" placeholder="Что должно попасть в кадр?" value={draft.brief}
                 disabled={Boolean(job) || loading} maxLength={30_000} onChange={event => changeDraft(composerId, { brief: event.target.value })} />
+              <div className="reference-heading"><h2>Референсы</h2>{draft.items.length > 0 && <span>{draft.items.length} / 12</span>}</div>
+              <p className="upload-hint">PNG, JPEG, WebP · до 12 файлов, 10 МиБ и 25 Мп на файл</p>
+              <References key={composerId} items={draft.items} change={items => changeDraft(composerId, { items })}
+                disabled={Boolean(job) || loading} reportError={message => setError(message ? { scope: active, message } : null)} />
               <button className="primary generate" aria-describedby={generateHintId}
                 disabled={!authorized || !draft.brief.trim() || Boolean(job) || loading}>
                 {failedGeneration[active] ? 'Повторить генерацию' : 'Собрать промпт'} <Icon name="arrow" />
@@ -579,14 +582,11 @@ export function App() {
                 {loading ? 'Загружаем чат…' : job ? '' : !health ? 'Проверяем подключение Codex…' :
                   !authorized ? 'Для сборки промпта нужен Codex.' : ''}
               </p>
-              <div className="reference-heading"><h3>Референсы</h3>{draft.items.length > 0 && <span>{draft.items.length} / 12</span>}</div>
-              <p className="upload-hint">PNG, JPEG, WebP · до 12 файлов, 10 МиБ и 25 Мп на файл</p>
-              <References key={composerId} items={draft.items} change={items => changeDraft(composerId, { items })}
-                disabled={Boolean(job) || loading} reportError={message => setError(message ? { scope: active, message } : null)} />
             </div>
           </form>
         </div>
-        <div className="studio-output">
+        {!result && <div className="studio-art" aria-hidden="true"><img src="/marble-ridge.webp" alt="" /></div>}
+        {(result || job || loading) && <div className="studio-output">
           <section className="panel result" aria-labelledby="result-heading" aria-busy={loading}>
             <header className="panel-heading"><h2 id="result-heading">Промпт</h2></header>
             {result ? <div className="panel-body result-body">
@@ -632,7 +632,7 @@ export function App() {
                 <li key={index}>{item}</li>)}</ul></details>}
             </div> : <EmptyPrompt loading={loading} />}
           </section>
-        </div>
+        </div>}
       </div>
       {chat?.messages.length > 0 && <details className="history">
         <summary>История запросов</summary>

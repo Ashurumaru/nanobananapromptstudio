@@ -1,36 +1,40 @@
-import { fileURLToPath } from 'node:url';
+﻿import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import next from 'next';
 import { createApp } from './app.mjs';
 import { openStore } from './store.mjs';
 import { createCodex } from './codex.mjs';
 import * as engine from '../prompt-engine/index.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+const hostname = '127.0.0.1';
+const port = Number(process.env.STUDIO_PORT ?? 4318);
 
-function launch() {
+async function launch() {
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('STUDIO_PORT must be an integer between 1 and 65535.');
+  }
+
+  process.env.NODE_ENV = 'production';
+  const frontend = next({ dev: false, dir: root, hostname, port });
+  await frontend.prepare();
+
   const store = openStore(resolve(process.env.STUDIO_DATA_DIR || resolve(root, '.local-data')));
-  try {
-    const app = createApp({ store, codex: createCodex(), engine, webDirectory: resolve(root, 'web/dist') });
-    const server = app.listen(4318, '127.0.0.1', () => console.log('http://127.0.0.1:4318'));
-    for (const signal of ['SIGINT', 'SIGTERM']) {
-      process.once(signal, () => {
-        if (server.listening) server.close(() => store.close());
-      });
-    }
-    server.on('error', () => {
-      console.error('Не удалось запустить локальный сервер на 127.0.0.1:4318.');
-      process.exitCode = 1;
-      store.close();
-    });
-  } catch (error) {
+  const app = createApp({ store, codex: createCodex(), engine, render: frontend.getRequestHandler() });
+  const server = app.listen(port, hostname, () => console.log(`http://${hostname}:${port}`));
+  server.once('error', error => {
     store.close();
-    throw error;
+    console.error(error);
+    process.exitCode = 1;
+  });
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.once(signal, () => {
+      server.close(() => store.close());
+    });
   }
 }
 
-try {
-  launch();
-} catch {
-  console.error('Не удалось открыть хранилище или запустить локальный сервер.');
+launch().catch(error => {
+  console.error(error);
   process.exitCode = 1;
-}
+});

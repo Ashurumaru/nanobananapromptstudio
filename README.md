@@ -10,12 +10,11 @@
 
 ```powershell
 npm.cmd ci
-npm.cmd run setup:web
 npm.cmd run build
 npm.cmd start
 ```
 
-Откройте http://127.0.0.1:4318. Для разработки запустите `npm.cmd run dev` из корня. Он поднимает API на порту 4318 и сервер разработки интерфейса с прокси API.
+Откройте http://127.0.0.1:4318. Production-сервер Next.js и API работают в одном процессе на loopback. Для кандидата на отдельном порту задайте в PowerShell `$env:STUDIO_PORT` и `$env:STUDIO_DATA_DIR` перед запуском.
 
 Сервер ищет `codex.exe` в PATH и в установленных Orca версиях Codex CLI. Для явного выбора укажите путь к исполняемому файлу перед запуском:
 
