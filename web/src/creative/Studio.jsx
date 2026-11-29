@@ -9,8 +9,7 @@ export function StudioBrand() {
 
 export function EmptyPrompt({ loading }) {
   return <div className="empty-result studio-empty">
-    <h3>{loading ? 'Загрузка чата' : 'Здесь появится промпт'}</h3>
-    {!loading && <p>Достаточно одной фразы о сцене.</p>}
+    <p>{loading ? 'Загрузка чата…' : 'Здесь появится промпт после сборки.'}</p>
   </div>
 }
 

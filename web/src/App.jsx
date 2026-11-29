@@ -3,6 +3,7 @@ import { api, studioFeatures } from './api'
 import { Refinement } from './features/Refinement'
 import { PackageTransfer } from './features/PackageTransfer'
 import { StudioBrand, EmptyPrompt, PromptSources } from './creative/Studio'
+import marbleRidge from './creative/assets/marble-ridge.webp'
 
 const roles = ['персонаж', 'композиция', 'свет', 'стиль', 'фон']
 const date = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short' })
@@ -483,6 +484,7 @@ export function App() {
       <button className="history-toggle" ref={historyToggle} type="button" aria-expanded={historyOpen}
         aria-controls={historyId} onClick={() => setHistoryOpen(open => !open)}>Чаты</button>
       <button className="new-chat" type="button" onClick={create} disabled={Boolean(job) || loading}><span aria-hidden="true">＋</span> Новый чат</button>
+      <div className="studio-nav-actions" />
       <nav id={historyId} className="chat-history" data-open={historyOpen} aria-label="История чатов" aria-busy={loading}>
         <h2>История</h2>
         {loading && <p>Загрузка чатов…</p>}
@@ -498,86 +500,90 @@ export function App() {
       </div>
     </aside>
 
-    <main>
-      <header className="workspace-heading">
-        <h1 ref={workspaceTitle} tabIndex={-1}>{chat?.title || 'Соберите промпт для кадра'}</h1>
-      </header>
-      <div className="feedback" aria-live="polite">{job || (loading ? 'Восстанавливаем историю…' : notice)}</div>
-      {visibleError && <div className="error" role="alert">{error.message}{!error.scope && summaries.length === 0 &&
-        <button onClick={() => { void initialize(); void checkHealth() }}>Обновить историю</button>}
-        {error.code === 'EDIT_CONFLICT' && <button disabled={Boolean(job)} onClick={recoverConflict}>Загрузить актуальную версию</button>}
-        {error.code === 'REVIEW_CONFLICT' && <>
-          <details><summary>Актуальные тексты на сервере</summary><p lang="en">{result.promptEn}</p><p lang="ru">{result.promptRu}</p></details>
-          <button onClick={rebaseEdits}>Оставить правки</button>
-          <button onClick={() => { clearEdits(); setError(null) }}>Сбросить правки</button>
-        </>}
-      </div>}
+    <main className="studio-main" data-has-result={Boolean(result)}>
       <div className="workspace">
-        <form className="panel composer" aria-busy={loading} onSubmit={generate}>
-          <header className="panel-heading"><h2>Запрос</h2></header>
-          <div className="panel-body">
-            <label className="label" htmlFor="brief">Бриф</label>
-            <textarea id="brief" placeholder="Что должно попасть в кадр?" value={draft.brief}
-              disabled={Boolean(job) || loading} maxLength={30_000} onChange={event => changeDraft(composerId, { brief: event.target.value })} />
-            <button className="primary generate" aria-describedby={generateHintId}
-              disabled={!authorized || !draft.brief.trim() || Boolean(job) || loading}>
-              {failedGeneration[active] ? 'Повторить генерацию' : 'Собрать промпт'}
-            </button>
-            <p className="generate-hint" id={generateHintId}>
-              {loading ? 'Загружаем чат…' : job ? '' : !health ? 'Проверяем подключение Codex…' :
-                !authorized ? 'Для сборки промпта нужен Codex.' : !draft.brief.trim() ? 'Введите бриф.' : ''}
-            </p>
-            <div className="reference-heading"><h3>Референсы <small>(необязательно)</small></h3>{draft.items.length > 0 && <span>{draft.items.length}</span>}</div>
-            <p className="upload-hint">PNG, JPEG, WebP · до 12 файлов, 10 МиБ и 25 Мп на файл, 40 МиБ всего</p>
-            <References key={composerId} items={draft.items} change={items => changeDraft(composerId, { items })}
-              disabled={Boolean(job) || loading} reportError={message => setError(message ? { scope: active, message } : null)} />
-          </div>
-        </form>
-        <section className="panel result" aria-labelledby="result-heading" aria-busy={loading}>
-          <header className="panel-heading"><h2 id="result-heading">Промпт</h2></header>
-          {result ? <div className="panel-body result-body">
-            <PromptSources result={result} messages={chat.messages} />
-            {results.length > 1 && <label className="version">Версия
-              <select disabled={Boolean(job)} value={result.id} onChange={event => {
-                const id = event.target.value
-                setSelections(previous => ({ ...previous, [active]: id }))
-                setError(null)
-                setNotice(drafts[composerId] ? 'Черновик оставлен у предыдущей версии промпта.' : '')
-              }}>{results.map((item, index) => <option key={item.id} value={item.id}>Промпт {index + 1}</option>)}</select>
-            </label>}
-            <div className="result-toolbar">
-              <div className="languages" role="group" aria-label="Язык промпта">
-                <button type="button" aria-pressed={lang === 'en'} disabled={Boolean(job)} onClick={() => setLang('en')}>EN</button>
-                <button type="button" aria-pressed={lang === 'ru'} disabled={Boolean(job)} onClick={() => setLang('ru')}>RU</button>
+        <div className="studio-input">
+          <header className="workspace-heading">
+            <h1 ref={workspaceTitle} tabIndex={-1}>{chat?.title || <>Замысел<br />в кадре</>}</h1>
+          </header>
+          <div className="feedback" aria-live="polite">{job || (loading ? 'Восстанавливаем историю…' : notice)}</div>
+          {visibleError && <div className="error" role="alert">{error.message}{!error.scope && summaries.length === 0 &&
+            <button onClick={() => { void initialize(); void checkHealth() }}>Обновить историю</button>}
+            {error.code === 'EDIT_CONFLICT' && <button disabled={Boolean(job)} onClick={recoverConflict}>Загрузить актуальную версию</button>}
+            {error.code === 'REVIEW_CONFLICT' && <>
+              <details><summary>Актуальные тексты на сервере</summary><p lang="en">{result.promptEn}</p><p lang="ru">{result.promptRu}</p></details>
+              <button onClick={rebaseEdits}>Оставить правки</button>
+              <button onClick={() => { clearEdits(); setError(null) }}>Сбросить правки</button>
+            </>}
+          </div>}
+          <form className="panel composer" aria-busy={loading} onSubmit={generate}>
+            <div className="panel-body">
+              <label className="label" htmlFor="brief">Бриф</label>
+              <textarea id="brief" placeholder="Что должно попасть в кадр?" value={draft.brief}
+                disabled={Boolean(job) || loading} maxLength={30_000} onChange={event => changeDraft(composerId, { brief: event.target.value })} />
+              <button className="primary generate" aria-describedby={generateHintId}
+                disabled={!authorized || !draft.brief.trim() || Boolean(job) || loading}>
+                {failedGeneration[active] ? 'Повторить генерацию' : 'Собрать промпт'}
+              </button>
+              <p className="generate-hint" id={generateHintId}>
+                {loading ? 'Загружаем чат…' : job ? '' : !health ? 'Проверяем подключение Codex…' :
+                  !authorized ? 'Для сборки промпта нужен Codex.' : !draft.brief.trim() ? 'Введите бриф.' : ''}
+              </p>
+              <div className="reference-heading"><h3>Референсы <small>(необязательно)</small></h3>{draft.items.length > 0 && <span>{draft.items.length}</span>}</div>
+              <p className="upload-hint">PNG, JPEG, WebP · до 12 файлов, 10 МиБ и 25 Мп на файл, 40 МиБ всего</p>
+              <References key={composerId} items={draft.items} change={items => changeDraft(composerId, { items })}
+                disabled={Boolean(job) || loading} reportError={message => setError(message ? { scope: active, message } : null)} />
+            </div>
+          </form>
+        </div>
+        <div className="studio-output">
+          <div className="studio-art" aria-hidden="true"><img src={marbleRidge} alt="" /></div>
+          <section className="panel result" aria-labelledby="result-heading" aria-busy={loading}>
+            <header className="panel-heading"><h2 id="result-heading">Промпт</h2></header>
+            {result ? <div className="panel-body result-body">
+              <PromptSources result={result} messages={chat.messages} />
+              {results.length > 1 && <label className="version">Версия
+                <select disabled={Boolean(job)} value={result.id} onChange={event => {
+                  const id = event.target.value
+                  setSelections(previous => ({ ...previous, [active]: id }))
+                  setError(null)
+                  setNotice(drafts[composerId] ? 'Черновик оставлен у предыдущей версии промпта.' : '')
+                }}>{results.map((item, index) => <option key={item.id} value={item.id}>Промпт {index + 1}</option>)}</select>
+              </label>}
+              <div className="result-toolbar">
+                <div className="languages" role="group" aria-label="Язык промпта">
+                  <button type="button" aria-pressed={lang === 'en'} disabled={Boolean(job)} onClick={() => setLang('en')}>EN</button>
+                  <button type="button" aria-pressed={lang === 'ru'} disabled={Boolean(job)} onClick={() => setLang('ru')}>RU</button>
+                </div>
+                <button type="button" disabled={!value || Boolean(job)} onClick={() => run('Копируем…', async () => {
+                  await navigator.clipboard.writeText(value)
+                  setNotice('Промпт скопирован.')
+                })}>Копировать</button>
               </div>
-              <button type="button" disabled={!value || Boolean(job)} onClick={() => run('Копируем…', async () => {
-                await navigator.clipboard.writeText(value)
-                setNotice('Промпт скопирован.')
-              })}>Копировать</button>
-            </div>
-            {dirty && <p className="stale" role="status">Есть несохранённые изменения.</p>}
-            {result.translationStale && <p className="stale" role="status">Перевод устарел.</p>}
-            <textarea className="prompt-text" aria-label={lang === 'en' ? 'Промпт на английском' : 'Промпт на русском'}
-              lang={lang} maxLength={50_000} value={value} disabled={Boolean(job)} onChange={event => changePrompt(event.target.value)} />
-            <div className="result-actions">
-              <button disabled={!authorized || !value.trim() || Boolean(job)} onClick={translate}>
-                {lang === 'en' ? 'Перевести на русский' : 'Перевести на английский'}</button>
-              <button disabled={!dirty || Boolean(job)} onClick={save}>Сохранить</button>
-            </div>
-            {dirty && <p>Сохраните изменения, чтобы уточнить эту версию.</p>}
-            <Refinement key={'refinement-' + editId} api={studioFeatures} chatId={active} base={result}
-              references={result.references.map(({ id, role }) => ({
-                id, role, name: chat.references.find(item => item.id === id)?.name ?? id,
-              }))}
-              versionLabel={'Промпт ' + (results.indexOf(result) + 1)}
-              disabled={!authorized || dirty || Boolean(job)} run={run} onApplied={acceptRefinement} />
-            <PackageTransfer key={'package-' + editId} api={studioFeatures} chatId={active} messageId={result.id}
-              disabled={Boolean(job)} dirty={dirty} canTranslate={authorized} run={run}
-              beforeInspect={saveForTransfer} onTranslate={translateForTransfer} onDownload={downloadPackage} />
-            {result.assumptionsRu?.length > 0 && <details><summary>Что добавила модель</summary><ul>{result.assumptionsRu.map((item, index) =>
-              <li key={index}>{item}</li>)}</ul></details>}
-          </div> : <EmptyPrompt loading={loading} />}
-        </section>
+              {dirty && <p className="stale" role="status">Есть несохранённые изменения.</p>}
+              {result.translationStale && <p className="stale" role="status">Перевод устарел.</p>}
+              <textarea className="prompt-text" aria-label={lang === 'en' ? 'Промпт на английском' : 'Промпт на русском'}
+                lang={lang} maxLength={50_000} value={value} disabled={Boolean(job)} onChange={event => changePrompt(event.target.value)} />
+              <div className="result-actions">
+                <button disabled={!authorized || !value.trim() || Boolean(job)} onClick={translate}>
+                  {lang === 'en' ? 'Перевести на русский' : 'Перевести на английский'}</button>
+                <button disabled={!dirty || Boolean(job)} onClick={save}>Сохранить</button>
+              </div>
+              {dirty && <p>Сохраните изменения, чтобы уточнить эту версию.</p>}
+              <Refinement key={'refinement-' + editId} api={studioFeatures} chatId={active} base={result}
+                references={result.references.map(({ id, role }) => ({
+                  id, role, name: chat.references.find(item => item.id === id)?.name ?? id,
+                }))}
+                versionLabel={'Промпт ' + (results.indexOf(result) + 1)}
+                disabled={!authorized || dirty || Boolean(job)} run={run} onApplied={acceptRefinement} />
+              <PackageTransfer key={'package-' + editId} api={studioFeatures} chatId={active} messageId={result.id}
+                disabled={Boolean(job)} dirty={dirty} canTranslate={authorized} run={run}
+                beforeInspect={saveForTransfer} onTranslate={translateForTransfer} onDownload={downloadPackage} />
+              {result.assumptionsRu?.length > 0 && <details><summary>Что добавила модель</summary><ul>{result.assumptionsRu.map((item, index) =>
+                <li key={index}>{item}</li>)}</ul></details>}
+            </div> : <EmptyPrompt loading={loading} />}
+          </section>
+        </div>
       </div>
       {chat?.messages.length > 0 && <details className="history">
         <summary>История запросов</summary>
