@@ -2,8 +2,8 @@
 
 export function StudioBrand() {
   return <div className="studio-brand">
+    <i aria-hidden="true" />
     <strong>Чёткий кадр</strong>
-    <span>Промпты для Nano Banana Pro</span>
   </div>
 }
 

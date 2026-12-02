@@ -114,7 +114,6 @@ function References({ items, change, disabled, reportError }) {
       <button className="quiet" ref={picker} type="button" onClick={() => input.current.click()} disabled={disabled}>
         <Icon name="add" /> Добавить референсы
       </button>
-      <p className="drop-hint">или перетащите файлы</p>
       <input ref={input} type="file" multiple accept={imageTypes.join(',')} hidden onChange={event => {
         add(event.target.files)
         event.target.value = ''
@@ -153,6 +152,7 @@ export function App() {
   const [screen, setScreen] = useStudioScreen()
   const preferences = useStudioSettings()
   const workspaceTitle = useRef(null)
+  const briefInput = useRef(null)
   const focusWorkspace = useRef(false)
   const generateHintId = useId()
 
@@ -167,11 +167,6 @@ export function App() {
   const [listError, setListError] = useState('')
   useEffect(() => { setLang(preferences.settings.language) }, [preferences.settings.language])
   const [job, setJob] = useState('')
-  useLayoutEffect(() => {
-    if (job || screen !== 'editor' || !focusWorkspace.current) return
-    focusWorkspace.current = false
-    workspaceTitle.current?.focus({ preventScroll: true })
-  }, [active, job, screen])
   const lock = useRef(false)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -180,6 +175,12 @@ export function App() {
   const chat = chats[active]
   const results = chat?.messages.filter(message => message.role === 'assistant') ?? []
   const result = results.find(message => message.id === selections[active]) ?? results.at(-1)
+  useLayoutEffect(() => {
+    if (job || screen !== 'editor' || !focusWorkspace.current) return
+    focusWorkspace.current = false
+    const target = result ? workspaceTitle : briefInput
+    target.current?.focus()
+  }, [active, job, screen, result])
   const editId = result && draftKey(active, result.id)
   const composerId = draftKey(active, result?.id)
   const draft = drafts[composerId] ?? {
@@ -556,7 +557,7 @@ export function App() {
     <main hidden={screen !== 'editor'} className="studio-main" data-has-result={Boolean(result)}>
       <div className="workspace">
         <header className="workspace-heading">
-          <h1 ref={workspaceTitle} tabIndex={-1} title={chat?.title || undefined}>{chat?.title === 'Новый чат' ? 'Редактор промпта' : chat?.title || 'Редактор промпта'}</h1>
+          <h1 ref={workspaceTitle} tabIndex={-1} title={result ? chat?.title : undefined}>{result ? chat.title : 'Что в кадре?'}</h1>
         </header>
         {(result || job || loading) && <div className="studio-output">
           <section className="panel result" aria-labelledby="result-heading" aria-busy={loading}>
@@ -618,13 +619,13 @@ export function App() {
           </div>}
           <form className="panel composer" aria-busy={loading} onSubmit={generate}>
             <div className="panel-body">
-              <label className="stage-heading" htmlFor="brief">Бриф</label>
-              <textarea id="brief" placeholder="Что должно попасть в кадр?" value={draft.brief}
+              <label className="sr-only" htmlFor="brief">Идея для кадра</label>
+              <textarea ref={briefInput} id="brief" placeholder="Опишите сцену, свет или настроение…" value={draft.brief}
                 disabled={Boolean(job) || loading} maxLength={30_000} onChange={event => changeDraft(composerId, { brief: event.target.value })} />
-              <div className="reference-heading"><h2>Референсы</h2>{draft.items.length > 0 && <span>{draft.items.length} / 12</span>}</div>
-              <p className="upload-hint">PNG, JPEG, WebP · до 12 файлов, 10 МиБ и 25 Мп на файл</p>
-              <References key={composerId} items={draft.items} change={items => changeDraft(composerId, { items })}
-                disabled={Boolean(job) || loading} reportError={message => setError(message ? { scope: active, message } : null)} />
+              <div className="composer-references">
+                <References key={composerId} items={draft.items} change={items => changeDraft(composerId, { items })}
+                  disabled={Boolean(job) || loading} reportError={message => setError(message ? { scope: active, message } : null)} />
+              </div>
               <button className="primary generate" aria-describedby={generateHintId}
                 disabled={!authorized || !draft.brief.trim() || Boolean(job) || loading}>
                 {failedGeneration[active] ? 'Повторить генерацию' : 'Собрать промпт'} <Icon name="arrow" />
@@ -636,7 +637,7 @@ export function App() {
             </div>
           </form>
         </div>
-        {!result && <div className="studio-art" aria-hidden="true"><img src="/marble-ridge.webp" alt="" /></div>}
+        {!result && <div className="studio-art" aria-hidden="true"><span /></div>}
       </div>
       {chat?.messages.length > 0 && <details className="history">
         <summary>История запросов</summary>
