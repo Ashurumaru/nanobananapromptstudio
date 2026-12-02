@@ -194,15 +194,18 @@ export function Settings({ preferences, health, checkHealth, openChats, onOpenEd
       window.dispatchEvent(new CustomEvent(SCREEN_EVENT, { detail: 'editor' }))
     }
 
+    if (typeof openChats === 'function') {
+      openChats()
+    }
+
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        if (typeof openChats === 'function') {
-          openChats()
-        }
         const target = document.getElementById('chat-history') ?? document.querySelector('.bento-chat-list, .studio-chat-list')
         if (!target) return
         target.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        if (typeof target.focus === 'function') {
+        const container = target.closest('.bento-sidebar, .studio-sidebar')
+        const alreadyFocusedInSidebar = container ? container.contains(document.activeElement) : document.activeElement === target
+        if (!alreadyFocusedInSidebar && typeof target.focus === 'function') {
           target.focus({ preventScroll: true })
         }
       })
