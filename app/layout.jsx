@@ -1,7 +1,9 @@
 ﻿import { Dela_Gothic_One, Golos_Text, IBM_Plex_Mono } from 'next/font/google'
 import '../web/src/styles/tokens.css'
 import '../web/src/styles/studio.css'
+import '../web/src/styles/sidebar.css'
 import '../web/src/styles/workspace.css'
+import '../web/src/styles/settings.css'
 
 const delaGothicOne = Dela_Gothic_One({
   weight: '400',

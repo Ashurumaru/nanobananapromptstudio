@@ -1,4 +1,4 @@
-/* Nano Banana Prompt Studio — Ashuru Maru v16 Design Tokens */
+/* Nano Banana Prompt Studio — Soft Editorial Design Tokens (Paper / Ink / Red) */
 
 :root {
   color-scheme: light;
@@ -12,32 +12,46 @@
   --red-400: #f05653;
   --red-hover: #a90017;
 
-  --line-subtle: rgba(18, 17, 16, 0.1);
-  --line-soft: rgba(18, 17, 16, 0.16);
-  --line-mid: rgba(18, 17, 16, 0.28);
-  --line-strong: #121110;
+  --line-hairline: rgba(18, 17, 16, 0.08);
+  --line-subtle: rgba(18, 17, 16, 0.11);
+  --line-soft: rgba(18, 17, 16, 0.14);
+  --line-mid: rgba(18, 17, 16, 0.22);
+  --grid-line: rgba(18, 17, 16, 0.055);
 
   --studio-bg: var(--paper);
-  --studio-surface: var(--paper);
+  --studio-surface: #fbfaf8;
   --studio-surface-2: var(--paper-2);
-  --studio-surface-3: #e1ded8;
+  --studio-surface-3: #e2dfd9;
+  --studio-sidebar-bg: #f1efeb;
   --studio-input-bg: #ffffff;
   --studio-ink: var(--ink);
-  --studio-ink-2: #2b2927;
+  --studio-ink-2: #2f2c29;
   --studio-muted: var(--stone);
   --studio-faint: var(--muted);
   --studio-accent: var(--red-600);
   --studio-accent-hover: var(--red-hover);
+  --studio-accent-soft: rgba(194, 23, 37, 0.09);
+  --studio-accent-border: rgba(194, 23, 37, 0.26);
   --studio-accent-ink: var(--paper);
-  --studio-border: var(--line-mid);
-  --studio-border-strong: var(--line-strong);
-  --studio-shadow-color: var(--red-600);
-  --studio-radius: 0px;
+  --studio-border: var(--line-subtle);
+  --studio-border-strong: var(--line-soft);
+  --studio-hairline: var(--line-hairline);
+
+  --radius-panel: 16px;
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --radius-chip: 8px;
+  --radius-pill: 999px;
+  --studio-radius: var(--radius-control);
+
+  --shadow-sm: 0 1px 2px rgba(18, 17, 16, 0.04);
+  --shadow-md: 0 6px 20px -6px rgba(18, 17, 16, 0.08), 0 2px 6px -2px rgba(18, 17, 16, 0.04);
+  --shadow-popover: 0 14px 32px -8px rgba(18, 17, 16, 0.14), 0 4px 12px -2px rgba(18, 17, 16, 0.06);
 
   --studio-error-bg: rgba(194, 23, 37, 0.09);
-  --studio-error-ink: #8e0f1a;
-  --studio-stale-bg: rgba(18, 17, 16, 0.06);
-  --studio-stale-ink: #44403c;
+  --studio-error-ink: #991b24;
+  --studio-stale-bg: rgba(180, 83, 9, 0.08);
+  --studio-stale-ink: #78350f;
   --studio-ready: #15803d;
   --studio-warn: #b45309;
 
@@ -51,24 +65,32 @@
   color-scheme: dark;
   --studio-bg: #121110;
   --studio-surface: #181715;
-  --studio-surface-2: #201e1c;
-  --studio-surface-3: #2a2724;
-  --studio-input-bg: #121110;
+  --studio-surface-2: #211f1c;
+  --studio-surface-3: #2b2824;
+  --studio-sidebar-bg: #151412;
+  --studio-input-bg: #131210;
   --studio-ink: #f6f5f3;
-  --studio-ink-2: rgba(246, 245, 243, 0.84);
+  --studio-ink-2: rgba(246, 245, 243, 0.86);
   --studio-muted: rgba(246, 245, 243, 0.64);
   --studio-faint: #8f877c;
-  --studio-accent: #f05653;
-  --studio-accent-hover: #ee343b;
-  --studio-accent-ink: #121110;
-  --studio-border: rgba(246, 245, 243, 0.22);
-  --studio-border-strong: rgba(246, 245, 243, 0.55);
-  --studio-shadow-color: #f05653;
+  --studio-accent: #e5484d;
+  --studio-accent-hover: #f05653;
+  --studio-accent-soft: rgba(240, 86, 83, 0.14);
+  --studio-accent-border: rgba(240, 86, 83, 0.34);
+  --studio-accent-ink: #ffffff;
+  --studio-border: rgba(246, 245, 243, 0.11);
+  --studio-border-strong: rgba(246, 245, 243, 0.16);
+  --studio-hairline: rgba(246, 245, 243, 0.07);
+  --grid-line: rgba(246, 245, 243, 0.055);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 8px 24px -6px rgba(0, 0, 0, 0.44), 0 2px 8px -2px rgba(0, 0, 0, 0.24);
+  --shadow-popover: 0 18px 40px -8px rgba(0, 0, 0, 0.6), 0 4px 12px -2px rgba(0, 0, 0, 0.35);
 
   --studio-error-bg: rgba(240, 86, 83, 0.16);
   --studio-error-ink: #fca5a5;
-  --studio-stale-bg: rgba(246, 245, 243, 0.08);
-  --studio-stale-ink: #e7e5e4;
+  --studio-stale-bg: rgba(251, 191, 36, 0.12);
+  --studio-stale-ink: #fde68a;
   --studio-ready: #4ade80;
   --studio-warn: #fbbf24;
 }
@@ -105,9 +127,9 @@ h2,
 h3,
 h4 {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: -0.015em;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 p,

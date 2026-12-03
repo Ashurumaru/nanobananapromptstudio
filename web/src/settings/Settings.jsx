@@ -75,7 +75,7 @@ export function useStudioScreen() {
   return [screen, setScreen]
 }
 
-export function Settings({ preferences, health, checkHealth, openChats, onOpenEditor, setScreen }) {
+export function Settings({ preferences, health, checkHealth, openChats, onOpenEditor, setScreen, sidebarTrigger }) {
   const [confirm, setConfirm] = useState(false)
   const { settings, busy, error, directory, change, reset, reload } = preferences
 
@@ -103,7 +103,7 @@ export function Settings({ preferences, health, checkHealth, openChats, onOpenEd
         const target = document.getElementById('chat-history') ?? document.querySelector('.studio-chat-list')
         if (!target) return
         target.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        const container = target.closest('.studio-sidebar')
+        const container = target.closest('.nb-sidebar, .nb-sidebar-drawer, .studio-sidebar')
         const alreadyFocusedInSidebar = container ? container.contains(document.activeElement) : document.activeElement === target
         if (!alreadyFocusedInSidebar && typeof target.focus === 'function') {
           target.focus({ preventScroll: true })
@@ -136,9 +136,12 @@ export function Settings({ preferences, health, checkHealth, openChats, onOpenEd
   return (
     <section className="studio-settings" aria-labelledby="studio-settings-title">
       <header className="studio-settings-header">
-        <div>
-          <span className="studio-index">STUDIO // PREFERENCES</span>
-          <h1 id="studio-settings-title">Настройки</h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          {sidebarTrigger}
+          <div>
+            <span className="studio-index">STUDIO // PREFERENCES</span>
+            <h1 id="studio-settings-title">Настройки</h1>
+          </div>
         </div>
         {busy && <span className="studio-badge" role="status">Обновляем настройки…</span>}
       </header>

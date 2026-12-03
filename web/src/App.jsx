@@ -1,13 +1,15 @@
 'use client'
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { ChatList, Confirmation, ConnectionStatus, Navigation } from './navigation/Navigation'
+import { Confirmation } from './navigation/Navigation'
+import { AppSidebar } from './navigation/AppSidebar'
 import { Settings, useStudioScreen, useStudioSettings } from './settings/Settings'
 import { api, studioFeatures } from './api'
 import { Refinement } from './features/Refinement'
 import { PackageTransfer } from './features/PackageTransfer'
-import { EmptyPrompt, PromptSources, StudioBrand, StudioPanel } from './creative/Studio'
+import { EmptyPrompt, PromptSources, StudioPanel } from './creative/Studio'
 import { Icon } from './creative/Icon'
+import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from './ui/Sidebar'
 
 const roles = ['персонаж', 'композиция', 'свет', 'стиль', 'фон']
 const aspectRatios = [
@@ -190,7 +192,8 @@ function References({ items, change, disabled, reportError, inputRef }) {
   </>
 }
 
-export function App() {
+function StudioApp() {
+  const { openSidebar } = useSidebar()
   const [screen, setScreen] = useStudioScreen()
   const preferences = useStudioSettings()
   const workspaceTitle = useRef(null)
@@ -201,7 +204,6 @@ export function App() {
   const confirmResolver = useRef(null)
   const copyTimer = useRef(null)
   const generateHintId = useId()
-  const historyPanelId = useId()
 
   const [health, setHealth] = useState(null)
   const [summaries, setSummaries] = useState([])
@@ -219,7 +221,6 @@ export function App() {
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState('')
   const [copied, setCopied] = useState(false)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
   const [confirmDialog, setConfirmDialog] = useState(null)
   const [failedGeneration, setFailedGeneration] = useState({})
   const chat = chats[active]
@@ -241,7 +242,7 @@ export function App() {
       node.scrollIntoView({ behavior: 'smooth', block: 'start' })
       node.focus({ preventScroll: true })
     }
-  }, [screen, sidebarOpen])
+  }, [screen])
 
   useEffect(() => () => {
     clearTimeout(copyTimer.current)
@@ -284,7 +285,7 @@ export function App() {
 
   function openChatsFromSettings() {
     pendingHistoryFocus.current = true
-    setSidebarOpen(true)
+    openSidebar()
     setScreen('editor')
   }
 
@@ -678,8 +679,23 @@ export function App() {
     }
   }
 
+  async function exportChat(chatSummary) {
+    await run('Экспортируем чат…', async () => {
+      const loaded = chats[chatSummary.id] ?? (await api.chat(chatSummary.id)).chat
+      if (!chats[chatSummary.id]) accept(loaded)
+      const blob = new Blob([JSON.stringify(loaded, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `nano-banana-chat-${loaded.id}.json`
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setNotice('Чат экспортирован.')
+    }, chatSummary.id)
+  }
+
   const composerCard = (
-    <StudioPanel as="section" col={result ? 1 : 2} index="02" title="Композитор" className="studio-input" aria-label="Сборка промпта">
+    <StudioPanel as="section" col={result ? 1 : 2} index="01" title="Композитор" className="studio-input" aria-label="Сборка промпта">
       <form className="panel composer studio-composer-form" aria-busy={loading} onSubmit={generate}>
         <div className="panel-body">
           <label className="sr-only" htmlFor="brief">Идея для кадра</label>
@@ -736,7 +752,7 @@ export function App() {
     <StudioPanel
       as="section"
       col={result ? 2 : 1}
-      index="03"
+      index="02"
       title="Промпт"
       titleId="result-heading"
       badge={result ? `Промпт ${results.indexOf(result) + 1}` : undefined}
@@ -789,104 +805,114 @@ export function App() {
     </StudioPanel>
   )
 
-  return <div className="studio-shell">
-    <header className="studio-masthead">
-      <StudioBrand />
-      <Navigation screen={screen} setScreen={setScreen} />
-      <ConnectionStatus health={health} checkHealth={checkHealth} />
-    </header>
+  return <>
+    <AppSidebar
+      screen={screen}
+      setScreen={setScreen}
+      preferences={preferences}
+      health={health}
+      checkHealth={checkHealth}
+      summaries={summaries}
+      active={active}
+      busy={Boolean(job)}
+      loading={loading}
+      error={!error?.scope ? error?.message : undefined}
+      listError={listError}
+      retry={initialize}
+      hasDraft={hasDraft}
+      open={open}
+      manage={manage}
+      remove={remove}
+      exportChat={exportChat}
+      create={create}
+    />
 
-    <div className="studio-body">
-      {screen === 'settings' && <main className="studio-subpage studio-settings-page">
-        <Settings preferences={preferences} health={health} checkHealth={checkHealth} openChats={openChatsFromSettings} />
-      </main>}
+    <SidebarInset>
+      <div className="studio-body">
+        {screen === 'settings' && <main className="studio-subpage studio-settings-page">
+          <Settings
+            preferences={preferences}
+            health={health}
+            checkHealth={checkHealth}
+            openChats={openChatsFromSettings}
+            sidebarTrigger={<SidebarTrigger />}
+          />
+        </main>}
 
-      <main hidden={screen !== 'editor'} className="studio-main" data-has-result={Boolean(result)}>
-        <header className="workspace-heading">
-          <div className="workspace-heading-main">
-            <span className="workspace-eyebrow">
-              <span className="workspace-eyebrow-bar" aria-hidden="true" />
-              00 — NANO BANANA PROMPT STUDIO
-            </span>
-            <h1 ref={workspaceTitle} tabIndex={-1} title={result ? chat?.title : undefined}>
-              {result ? chat.title : 'Prompt Generator'}
-            </h1>
+        <main hidden={screen !== 'editor'} className="studio-main" data-has-result={Boolean(result)}>
+          <header className="workspace-topbar">
+            <div className="workspace-topbar-left">
+              <SidebarTrigger />
+              <div className="workspace-heading-main">
+                <span className="workspace-eyebrow">
+                  <span className="workspace-eyebrow-dot" aria-hidden="true" />
+                  NANO BANANA · PROMPT GENERATOR
+                </span>
+                <h1 ref={workspaceTitle} tabIndex={-1} title={result ? chat?.title : undefined}>
+                  {result ? chat.title : 'Prompt Generator'}
+                </h1>
+              </div>
+            </div>
+            <div className="workspace-topbar-right">
+              <span className="workspace-stamp" aria-hidden="true">BUILD · REFINE · EXPORT</span>
+            </div>
+          </header>
+          <div className="feedback" aria-live="polite">{job || (loading ? 'Восстанавливаем историю…' : notice)}</div>
+          {visibleError && <div className="error" role="alert">{error.message}{!error.scope && summaries.length === 0 &&
+            <button type="button" onClick={() => { void initialize(); void checkHealth() }}>Обновить историю</button>}
+            {error.code === 'EDIT_CONFLICT' && <button type="button" disabled={Boolean(job)} onClick={recoverConflict}>Загрузить актуальную версию</button>}
+            {error.code === 'REVIEW_CONFLICT' && <>
+              <details><summary>Актуальные тексты на сервере</summary><p lang="en">{result.promptEn}</p><p lang="ru">{result.promptRu}</p></details>
+              <button type="button" onClick={rebaseEdits}>Оставить правки</button>
+              <button type="button" onClick={() => { clearEdits(); setError(null) }}>Сбросить правки</button>
+            </>}
+          </div>}
+
+          <div className="studio-grid">
+            {result ? resultCard : composerCard}
+            {result ? composerCard : resultCard}
+
+            <StudioPanel
+              as="section"
+              col={4}
+              index="03"
+              title="Референсы"
+              titleId="references-heading"
+              badge={`${draft.items.length} / ${maxFiles}`}
+              className="studio-references-card"
+              aria-labelledby="references-heading"
+            >
+              <div className="composer-references">
+                <References key={composerId} items={draft.items} inputRef={pickerInput}
+                  change={items => changeDraft(composerId, { items })}
+                  disabled={Boolean(job) || loading}
+                  reportError={message => setError(message ? { scope: active, message } : null)} />
+              </div>
+            </StudioPanel>
+
+            {chat?.messages.length > 0 && <StudioPanel as="section" col={4} index="04" title="История запросов" className="studio-history-card" aria-label="История запросов">
+              <details className="history">
+                <summary>Показать историю ({chat.messages.filter(message => message.role === 'user').length})</summary>
+                <ol>{chat.messages.filter(message => message.role === 'user').map(message =>
+                  <li key={message.id}><time dateTime={message.createdAt}>{date.format(new Date(message.createdAt))}</time><p>{message.text}</p></li>)}</ol>
+              </details>
+            </StudioPanel>}
           </div>
-          <span className="workspace-stamp" aria-hidden="true">BUILD · REFINE · EXPORT</span>
-        </header>
-        <div className="feedback" aria-live="polite">{job || (loading ? 'Восстанавливаем историю…' : notice)}</div>
-        {visibleError && <div className="error" role="alert">{error.message}{!error.scope && summaries.length === 0 &&
-          <button type="button" onClick={() => { void initialize(); void checkHealth() }}>Обновить историю</button>}
-          {error.code === 'EDIT_CONFLICT' && <button type="button" disabled={Boolean(job)} onClick={recoverConflict}>Загрузить актуальную версию</button>}
-          {error.code === 'REVIEW_CONFLICT' && <>
-            <details><summary>Актуальные тексты на сервере</summary><p lang="en">{result.promptEn}</p><p lang="ru">{result.promptRu}</p></details>
-            <button type="button" onClick={rebaseEdits}>Оставить правки</button>
-            <button type="button" onClick={() => { clearEdits(); setError(null) }}>Сбросить правки</button>
-          </>}
-        </div>}
-
-        <div className="studio-grid">
-          <StudioPanel
-            as="aside"
-            col={1}
-            index="01"
-            title="История чатов"
-            titleId="chat-history"
-            titleTabIndex={-1}
-            className="studio-sidebar"
-            aria-labelledby="chat-history"
-            data-open={sidebarOpen}
-            actions={
-              <button className="quiet studio-sidebar-toggle" type="button"
-                aria-expanded={sidebarOpen} aria-controls={historyPanelId}
-                onClick={() => setSidebarOpen(openState => !openState)}>
-                {sidebarOpen ? 'Свернуть' : `Открыть (${summaries.length})`}
-              </button>
-            }
-          >
-            <div id={historyPanelId} className="studio-sidebar-body" hidden={!sidebarOpen}>
-              {listError && <p className="error" role="alert">{listError}</p>}
-              <ChatList summaries={summaries} active={active} busy={Boolean(job)} loading={loading}
-                error={!error?.scope ? error?.message : undefined} retry={initialize} hasDraft={hasDraft}
-                open={open} manage={manage} remove={remove} create={create} />
-            </div>
-          </StudioPanel>
-
-          {result ? resultCard : composerCard}
-          {result ? composerCard : resultCard}
-
-          <StudioPanel
-            as="section"
-            col={4}
-            index="04"
-            title="Референсы"
-            titleId="references-heading"
-            badge={`${draft.items.length} / ${maxFiles}`}
-            className="studio-references-card"
-            aria-labelledby="references-heading"
-          >
-            <div className="composer-references">
-              <References key={composerId} items={draft.items} inputRef={pickerInput}
-                change={items => changeDraft(composerId, { items })}
-                disabled={Boolean(job) || loading}
-                reportError={message => setError(message ? { scope: active, message } : null)} />
-            </div>
-          </StudioPanel>
-
-          {chat?.messages.length > 0 && <StudioPanel as="section" col={4} index="05" title="История запросов" className="studio-history-card" aria-label="История запросов">
-            <details className="history">
-              <summary>Показать историю ({chat.messages.filter(message => message.role === 'user').length})</summary>
-              <ol>{chat.messages.filter(message => message.role === 'user').map(message =>
-                <li key={message.id}><time dateTime={message.createdAt}>{date.format(new Date(message.createdAt))}</time><p>{message.text}</p></li>)}</ol>
-            </details>
-          </StudioPanel>}
-        </div>
-      </main>
-    </div>
+        </main>
+      </div>
+    </SidebarInset>
 
     {confirmDialog && <Confirmation title={confirmDialog.title} action={confirmDialog.action}
       onCancel={() => settleConfirmation(false)} onConfirm={() => settleConfirmation(true)}>
       {confirmDialog.message}
     </Confirmation>}
-  </div>
+  </>
+}
+
+export function App() {
+  return (
+    <SidebarProvider defaultOpen={true}>
+      <StudioApp />
+    </SidebarProvider>
+  )
 }

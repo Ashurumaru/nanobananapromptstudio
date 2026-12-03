@@ -48,9 +48,9 @@ export function StudioBrand({ subtitle = 'Prompt Generator' }) {
   return (
     <div className="studio-brand">
       <svg className="studio-brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-        <rect x="1.5" y="1.5" width="25" height="25" stroke="currentColor" strokeWidth="2" />
-        <path d="M5 23L23 5" stroke="var(--red-600)" strokeWidth="2.5" strokeLinecap="square" />
-        <rect x="19" y="19" width="4" height="4" fill="var(--red-600)" />
+        <rect x="2" y="2" width="24" height="24" rx="7" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M8 20L20 8" stroke="var(--red-600)" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="19.5" cy="19.5" r="2.5" fill="var(--red-600)" />
       </svg>
       <div className="studio-brand-text">
         <strong>Nano Banana</strong>
@@ -67,7 +67,6 @@ export function EmptyPrompt({ loading, showArt = true }) {
       {showArt && (
         <div className="studio-empty-frame" aria-hidden="true">
           <img src="/marble-ridge.webp" alt="" />
-          <div className="studio-empty-slash" />
         </div>
       )}
       <div className="studio-empty-copy">
