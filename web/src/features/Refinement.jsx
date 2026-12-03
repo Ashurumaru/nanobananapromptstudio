@@ -17,15 +17,15 @@ function changedRange(before, after) {
 
 function Difference({ label, before, after }) {
   const { prefix, removed, added, suffix } = changedRange(before, after)
-  return <section className="bento-card bento-diff-card">
+  return <section className="studio-panel studio-diff-card">
     <h4>{label}</h4>
-    {before === after ? <p className="bento-diff-unchanged">Без изменений</p> : <div className="bento-diff-columns">
-      <div className="bento-diff-pane">
-        <span className="bento-diff-label">До</span>
+    {before === after ? <p className="studio-data-note">Без изменений</p> : <div className="studio-diff-columns">
+      <div className="studio-diff-pane">
+        <span className="studio-diff-label">До</span>
         <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{prefix}<del>{removed}</del>{suffix}</p>
       </div>
-      <div className="bento-diff-pane">
-        <span className="bento-diff-label">После</span>
+      <div className="studio-diff-pane">
+        <span className="studio-diff-label">После</span>
         <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{prefix}<mark>{added}</mark>{suffix}</p>
       </div>
     </div>}
@@ -79,7 +79,7 @@ export function Refinement({ api, chatId, base, references, versionLabel, disabl
   return <>
     <button ref={opener} type="button" disabled={disabled} onClick={() => setBrief('')}>Уточнить версию</button>
     {brief !== null && <StudioDialog title="Уточнение версии" returnFocus={opener} onCancel={() => { if (!pending) close() }}>
-      <form className="bento-dialog-form" onSubmit={submit}>
+      <form className="studio-dialog-form" onSubmit={submit}>
         <p>Основа — {versionLabel}</p>
         {references.length > 0 && <ol aria-label="Референсы основы">
           {references.map(({ id, name, role }) => <li key={id}>{name} — {role || 'роль не задана'}</li>)}
@@ -92,13 +92,13 @@ export function Refinement({ api, chatId, base, references, versionLabel, disabl
               if (error) setError('')
             }} />
         </label>
-        {preview && <div className="bento-diff-grid">
+        {preview && <div className="studio-diff-grid">
           <Difference label="Английский" before={preview.before.promptEn} after={preview.promptEn} />
           <Difference label="Русский" before={preview.before.promptRu} after={preview.promptRu} />
         </div>}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="studio-controls">
-          <button className="bento-btn-primary primary" type="submit" disabled={disabled || pending || !brief.trim()}>
+          <button className="studio-btn-primary primary" type="submit" disabled={disabled || pending || !brief.trim()}>
             {pending ? 'Подождите…' : preview ? 'Применить' : expired ? 'Сформировать заново' : 'Предпросмотр'}
           </button>
           <button className="quiet" type="button" disabled={pending} onClick={close}>Отмена</button>

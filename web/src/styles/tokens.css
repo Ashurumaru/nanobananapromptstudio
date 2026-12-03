@@ -1,0 +1,164 @@
+/* Nano Banana Prompt Studio — Ashuru Maru v16 Design Tokens */
+
+:root {
+  color-scheme: light;
+  --ink: #121110;
+  --paper: #f6f5f3;
+  --paper-2: #ebe9e5;
+  --stone: #57534e;
+  --muted: #8f877c;
+  --sun-red: #bc002d;
+  --red-600: #c21725;
+  --red-400: #f05653;
+  --red-hover: #a90017;
+
+  --line-subtle: rgba(18, 17, 16, 0.1);
+  --line-soft: rgba(18, 17, 16, 0.16);
+  --line-mid: rgba(18, 17, 16, 0.28);
+  --line-strong: #121110;
+
+  --studio-bg: var(--paper);
+  --studio-surface: var(--paper);
+  --studio-surface-2: var(--paper-2);
+  --studio-surface-3: #e1ded8;
+  --studio-input-bg: #ffffff;
+  --studio-ink: var(--ink);
+  --studio-ink-2: #2b2927;
+  --studio-muted: var(--stone);
+  --studio-faint: var(--muted);
+  --studio-accent: var(--red-600);
+  --studio-accent-hover: var(--red-hover);
+  --studio-accent-ink: var(--paper);
+  --studio-border: var(--line-mid);
+  --studio-border-strong: var(--line-strong);
+  --studio-shadow-color: var(--red-600);
+  --studio-radius: 0px;
+
+  --studio-error-bg: rgba(194, 23, 37, 0.09);
+  --studio-error-ink: #8e0f1a;
+  --studio-stale-bg: rgba(18, 17, 16, 0.06);
+  --studio-stale-ink: #44403c;
+  --studio-ready: #15803d;
+  --studio-warn: #b45309;
+
+  --font-display: var(--font-dela), "Dela Gothic One", "Arial Black", sans-serif;
+  --font-sans: var(--font-golos), "Golos Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono-face: var(--font-mono), "IBM Plex Mono", Consolas, monospace;
+}
+
+:root[data-theme="dark"],
+:root[data-studio-theme="dark"] {
+  color-scheme: dark;
+  --studio-bg: #121110;
+  --studio-surface: #181715;
+  --studio-surface-2: #201e1c;
+  --studio-surface-3: #2a2724;
+  --studio-input-bg: #121110;
+  --studio-ink: #f6f5f3;
+  --studio-ink-2: rgba(246, 245, 243, 0.84);
+  --studio-muted: rgba(246, 245, 243, 0.64);
+  --studio-faint: #8f877c;
+  --studio-accent: #f05653;
+  --studio-accent-hover: #ee343b;
+  --studio-accent-ink: #121110;
+  --studio-border: rgba(246, 245, 243, 0.22);
+  --studio-border-strong: rgba(246, 245, 243, 0.55);
+  --studio-shadow-color: #f05653;
+
+  --studio-error-bg: rgba(240, 86, 83, 0.16);
+  --studio-error-ink: #fca5a5;
+  --studio-stale-bg: rgba(246, 245, 243, 0.08);
+  --studio-stale-ink: #e7e5e4;
+  --studio-ready: #4ade80;
+  --studio-warn: #fbbf24;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--studio-bg);
+  color: var(--studio-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+p,
+ul,
+ol {
+  margin: 0;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+summary,
+select {
+  cursor: pointer;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

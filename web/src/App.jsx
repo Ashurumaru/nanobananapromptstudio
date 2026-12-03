@@ -1,50 +1,13 @@
 'use client'
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { ChatList, Confirmation, Navigation } from './navigation/Navigation'
+import { ChatList, Confirmation, ConnectionStatus, Navigation } from './navigation/Navigation'
 import { Settings, useStudioScreen, useStudioSettings } from './settings/Settings'
 import { api, studioFeatures } from './api'
 import { Refinement } from './features/Refinement'
 import { PackageTransfer } from './features/PackageTransfer'
-import * as StudioUI from './creative/Studio'
+import { EmptyPrompt, PromptSources, StudioBrand, StudioPanel } from './creative/Studio'
 import { Icon } from './creative/Icon'
-
-const { StudioBrand, EmptyPrompt, PromptSources } = StudioUI
-
-const BentoCard = StudioUI.BentoCard ?? function BentoCardFallback({
-  as: Component = 'section',
-  className = '',
-  span = 1,
-  col,
-  row,
-  title,
-  subtitle,
-  badge,
-  actions,
-  id,
-  children,
-  style,
-  ...rest
-}) {
-  const colSpan = col ?? span
-  const classes = ['bento-card', colSpan ? `bento-col-${colSpan}` : '', className].filter(Boolean).join(' ')
-  const mergedStyle = row ? { ...style, gridRow: `span ${row}` } : style
-  return (
-    <Component id={id} className={classes} style={mergedStyle} {...rest}>
-      {(title || subtitle || badge || actions) && (
-        <header className="bento-card-header">
-          <div className="bento-card-title-wrap">
-            {title && <h2 className="bento-card-title">{title}</h2>}
-            {subtitle && <p className="bento-card-subtitle">{subtitle}</p>}
-          </div>
-          {badge && <span className="bento-badge">{badge}</span>}
-          {actions && <div className="bento-card-actions">{actions}</div>}
-        </header>
-      )}
-      {children}
-    </Component>
-  )
-}
 
 const roles = ['персонаж', 'композиция', 'свет', 'стиль', 'фон']
 const aspectRatios = [
@@ -171,7 +134,7 @@ function References({ items, change, disabled, reportError, inputRef }) {
   }
 
   return <>
-    <div className={'drop bento-drop' + (dragging ? ' dragging' : '')}
+    <div className={'drop' + (dragging ? ' dragging' : '')}
       onDragEnter={event => {
         if (disabled || !Array.from(event.dataTransfer.types).includes('Files')) return
         dragDepth.current += 1
@@ -202,8 +165,8 @@ function References({ items, change, disabled, reportError, inputRef }) {
     </div>
     <datalist id={roleList}>{roles.map(role => <option key={role} value={role} />)}</datalist>
     <p className="sr-only" role="status">{orderNotice}</p>
-    {items.length > 0 && <ol className="bento-refs-grid references" ref={cards}>{items.map((item, index) =>
-      <li className="bento-ref-card reference" key={item.id}>
+    {items.length > 0 && <ol className="references" ref={cards}>{items.map((item, index) =>
+      <li className="reference" key={item.id}>
         <div className="preview"><img src={item.url} alt="" /><span aria-hidden="true">{index + 1}</span></div>
         <div className="reference-body">
           <span className="file-name" title={item.name}>{item.name}</span>
@@ -716,15 +679,15 @@ export function App() {
   }
 
   const composerCard = (
-    <BentoCard as="section" col={result ? 1 : 2} className="studio-input bento-composer min-w-0" aria-label="Сборка промпта">
-      <form className="panel composer bento-composer-form" aria-busy={loading} onSubmit={generate}>
+    <StudioPanel as="section" col={result ? 1 : 2} index="02" title="Композитор" className="studio-input" aria-label="Сборка промпта">
+      <form className="panel composer studio-composer-form" aria-busy={loading} onSubmit={generate}>
         <div className="panel-body">
           <label className="sr-only" htmlFor="brief">Идея для кадра</label>
           <textarea ref={briefInput} id="brief" placeholder="Опишите сцену, свет или настроение…" value={draft.brief}
             disabled={Boolean(job) || loading} maxLength={30_000} onChange={event => changeDraft(composerId, { brief: event.target.value })} />
-          <div className="bento-composer-options">
-            <div className="bento-option-group">
-              <span className="bento-option-label">Формат</span>
+          <div className="studio-composer-options">
+            <div className="studio-option-group">
+              <span className="studio-option-label">Формат</span>
               <div className="studio-segments" role="group" aria-label="Формат нового промпта">
                 {formatModes.map(mode => (
                   <button key={mode.value} type="button"
@@ -736,9 +699,9 @@ export function App() {
                 ))}
               </div>
             </div>
-            <div className="bento-option-group">
-              <span className="bento-option-label">Соотношение</span>
-              <div className="studio-segments bento-ratio-chips" role="group" aria-label="Соотношение сторон">
+            <div className="studio-option-group">
+              <span className="studio-option-label">Соотношение</span>
+              <div className="studio-segments" role="group" aria-label="Соотношение сторон">
                 {aspectRatios.map(option => (
                   <button key={option.value || 'auto'} type="button"
                     aria-pressed={(draft.ratio ?? '') === option.value}
@@ -750,12 +713,12 @@ export function App() {
               </div>
             </div>
           </div>
-          <div className="bento-composer-actions">
+          <div className="studio-composer-actions">
             <button className="quiet" type="button" disabled={Boolean(job) || loading}
               onClick={() => pickerInput.current?.click()}>
               <Icon name="add" /> Добавить референсы
             </button>
-            <button className="bento-btn-primary primary generate" type="submit" aria-describedby={generateHintId}
+            <button className="studio-btn-primary primary generate" type="submit" aria-describedby={generateHintId}
               disabled={!authorized || !draft.brief.trim() || Boolean(job) || loading}>
               {failedGeneration[active] ? 'Повторить генерацию' : 'Собрать промпт'} <Icon name="arrow" />
             </button>
@@ -766,16 +729,21 @@ export function App() {
           </p>
         </div>
       </form>
-    </BentoCard>
+    </StudioPanel>
   )
 
   const resultCard = (
-    <BentoCard as="section" col={result ? 2 : 1} className="studio-output panel result min-w-0"
-      aria-labelledby="result-heading" aria-busy={loading}>
-      <header className="panel-heading bento-card-header">
-        <h2 id="result-heading" className="bento-card-title">Промпт</h2>
-        {result && <span className="bento-badge">Промпт {results.indexOf(result) + 1}</span>}
-      </header>
+    <StudioPanel
+      as="section"
+      col={result ? 2 : 1}
+      index="03"
+      title="Промпт"
+      titleId="result-heading"
+      badge={result ? `Промпт ${results.indexOf(result) + 1}` : undefined}
+      className="studio-output panel result"
+      aria-labelledby="result-heading"
+      aria-busy={loading}
+    >
       {result ? <div className="panel-body result-body">
         <div className="result-toolbar">
           {results.length > 1 && <label className="version"><span>Версия</span>
@@ -795,7 +763,7 @@ export function App() {
         {result.translationStale && <p className="stale" role="status">Перевод устарел.</p>}
         <textarea className="prompt-text" aria-label={lang === 'en' ? 'Промпт на английском' : 'Промпт на русском'}
           lang={lang} maxLength={50_000} value={value} disabled={Boolean(job)} onChange={event => changePrompt(event.target.value)} />
-        <div className="bento-action-bar result-actions" role="group" aria-label="Действия с промптом">
+        <div className="result-actions" role="group" aria-label="Действия с промптом">
           <button type="button" disabled={!dirty || Boolean(job)} onClick={save}>Сохранить</button>
           <button className="quiet" type="button" disabled={!value} onClick={copyPrompt}>
             <Icon name="copy" /> <span className="copy-label">{copied ? 'Скопировано' : 'Копировать'}</span>
@@ -817,28 +785,34 @@ export function App() {
         <PromptSources result={result} messages={chat.messages} />
         {result.assumptionsRu?.length > 0 && <details><summary>Что добавила модель</summary><ul>{result.assumptionsRu.map((item, index) =>
           <li key={index}>{item}</li>)}</ul></details>}
-      </div> : <EmptyPrompt loading={loading} />}
-    </BentoCard>
+      </div> : <EmptyPrompt loading={loading} showArt={preferences.settings.art === 'on'} />}
+    </StudioPanel>
   )
 
-  return <div className="bento-shell shell">
-    <header className="bento-masthead studio-masthead">
+  return <div className="studio-shell">
+    <header className="studio-masthead">
       <StudioBrand />
       <Navigation screen={screen} setScreen={setScreen} />
-      <div className="connection">
-        <div role="status"><span aria-hidden="true" className={'dot' + (authorized ? ' ready' : '')} />{health ? (authorized ? 'Codex подключён' : 'Codex недоступен') : 'Проверяем Codex…'}</div>
-        {health && !authorized && <button className="quiet" type="button" onClick={checkHealth}>Проверить снова</button>}
-      </div>
+      <ConnectionStatus health={health} checkHealth={checkHealth} />
     </header>
 
-    <div className="bento-body">
+    <div className="studio-body">
       {screen === 'settings' && <main className="studio-subpage studio-settings-page">
         <Settings preferences={preferences} health={health} checkHealth={checkHealth} openChats={openChatsFromSettings} />
       </main>}
 
-      <main hidden={screen !== 'editor'} className="studio-main bento-main" data-has-result={Boolean(result)}>
+      <main hidden={screen !== 'editor'} className="studio-main" data-has-result={Boolean(result)}>
         <header className="workspace-heading">
-          <h1 ref={workspaceTitle} tabIndex={-1} title={result ? chat?.title : undefined}>{result ? chat.title : 'Что в кадре?'}</h1>
+          <div className="workspace-heading-main">
+            <span className="workspace-eyebrow">
+              <span className="workspace-eyebrow-bar" aria-hidden="true" />
+              00 — NANO BANANA PROMPT STUDIO
+            </span>
+            <h1 ref={workspaceTitle} tabIndex={-1} title={result ? chat?.title : undefined}>
+              {result ? chat.title : 'Prompt Generator'}
+            </h1>
+          </div>
+          <span className="workspace-stamp" aria-hidden="true">BUILD · REFINE · EXPORT</span>
         </header>
         <div className="feedback" aria-live="polite">{job || (loading ? 'Восстанавливаем историю…' : notice)}</div>
         {visibleError && <div className="error" role="alert">{error.message}{!error.scope && summaries.length === 0 &&
@@ -851,48 +825,61 @@ export function App() {
           </>}
         </div>}
 
-        <div className="bento-grid">
-          <BentoCard as="aside" col={1} className="bento-sidebar studio-sidebar min-w-0"
-            aria-labelledby="chat-history" data-open={sidebarOpen}>
-            <div className="bento-card-header bento-sidebar-header">
-              <h2 id="chat-history" tabIndex={-1} className="bento-card-title">История чатов</h2>
-              <button className="quiet bento-sidebar-toggle" type="button"
+        <div className="studio-grid">
+          <StudioPanel
+            as="aside"
+            col={1}
+            index="01"
+            title="История чатов"
+            titleId="chat-history"
+            titleTabIndex={-1}
+            className="studio-sidebar"
+            aria-labelledby="chat-history"
+            data-open={sidebarOpen}
+            actions={
+              <button className="quiet studio-sidebar-toggle" type="button"
                 aria-expanded={sidebarOpen} aria-controls={historyPanelId}
                 onClick={() => setSidebarOpen(openState => !openState)}>
                 {sidebarOpen ? 'Свернуть' : `Открыть (${summaries.length})`}
               </button>
-            </div>
-            <div id={historyPanelId} className="bento-sidebar-body" hidden={!sidebarOpen}>
+            }
+          >
+            <div id={historyPanelId} className="studio-sidebar-body" hidden={!sidebarOpen}>
               {listError && <p className="error" role="alert">{listError}</p>}
               <ChatList summaries={summaries} active={active} busy={Boolean(job)} loading={loading}
                 error={!error?.scope ? error?.message : undefined} retry={initialize} hasDraft={hasDraft}
                 open={open} manage={manage} remove={remove} create={create} />
             </div>
-          </BentoCard>
+          </StudioPanel>
 
           {result ? resultCard : composerCard}
           {result ? composerCard : resultCard}
 
-          <BentoCard as="section" col={4} className="bento-references-card min-w-0" aria-labelledby="references-heading">
-            <header className="bento-card-header">
-              <h2 id="references-heading" className="bento-card-title">Референсы</h2>
-              <span className="bento-badge">{draft.items.length} / {maxFiles}</span>
-            </header>
+          <StudioPanel
+            as="section"
+            col={4}
+            index="04"
+            title="Референсы"
+            titleId="references-heading"
+            badge={`${draft.items.length} / ${maxFiles}`}
+            className="studio-references-card"
+            aria-labelledby="references-heading"
+          >
             <div className="composer-references">
               <References key={composerId} items={draft.items} inputRef={pickerInput}
                 change={items => changeDraft(composerId, { items })}
                 disabled={Boolean(job) || loading}
                 reportError={message => setError(message ? { scope: active, message } : null)} />
             </div>
-          </BentoCard>
+          </StudioPanel>
 
-          {chat?.messages.length > 0 && <BentoCard as="section" col={4} className="bento-history-card min-w-0" aria-label="История запросов">
+          {chat?.messages.length > 0 && <StudioPanel as="section" col={4} index="05" title="История запросов" className="studio-history-card" aria-label="История запросов">
             <details className="history">
-              <summary>История запросов</summary>
+              <summary>Показать историю ({chat.messages.filter(message => message.role === 'user').length})</summary>
               <ol>{chat.messages.filter(message => message.role === 'user').map(message =>
                 <li key={message.id}><time dateTime={message.createdAt}>{date.format(new Date(message.createdAt))}</time><p>{message.text}</p></li>)}</ol>
             </details>
-          </BentoCard>}
+          </StudioPanel>}
         </div>
       </main>
     </div>

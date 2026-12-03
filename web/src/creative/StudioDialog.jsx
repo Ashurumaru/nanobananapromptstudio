@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useId, useRef } from 'react'
-import { BentoCard } from './Studio'
+import { StudioPanel } from './Studio'
 
 export function StudioDialog({ title, onCancel, returnFocus, className = '', children }) {
   const dialog = useRef(null)
@@ -17,7 +17,7 @@ export function StudioDialog({ title, onCancel, returnFocus, className = '', chi
     }
   }, [])
 
-  const classes = ['bento-dialog', 'studio-dialog', className].filter(Boolean).join(' ')
+  const classes = ['studio-dialog', className].filter(Boolean).join(' ')
 
   return (
     <dialog
@@ -29,12 +29,9 @@ export function StudioDialog({ title, onCancel, returnFocus, className = '', chi
         onCancel()
       }}
     >
-      <BentoCard as="div" className="bento-dialog-card">
-        <header className="bento-card-header bento-dialog-header">
-          <h2 id={heading} className="bento-card-title">{title}</h2>
-        </header>
-        <div className="bento-dialog-body">{children}</div>
-      </BentoCard>
+      <StudioPanel as="div" className="studio-dialog-card" title={title} titleId={heading}>
+        <div className="studio-dialog-body">{children}</div>
+      </StudioPanel>
     </dialog>
   )
 }

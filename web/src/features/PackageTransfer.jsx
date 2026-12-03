@@ -41,7 +41,7 @@ export function PackageTransfer({ api, chatId, messageId, disabled, dirty, run, 
       <span>{pending ? 'Проверяем пакет…' : dirty ? 'Сохранить и скачать ZIP' : 'Скачать ZIP'}</span>
     </button>
     {inspection && <StudioDialog title="Пакет ZIP" returnFocus={opener} onCancel={() => { if (!pending) setInspection(null) }}>
-      {inspection.references.length > 0 && <div className="bento-card">
+      {inspection.references.length > 0 && <div className="studio-panel">
         <ol aria-label="Порядок загрузки референсов">
           {inspection.references.map(({ id, name, role }) => <li key={id}>{name} — {role || 'роль не задана'}</li>)}
         </ol>
@@ -57,7 +57,7 @@ export function PackageTransfer({ api, chatId, messageId, disabled, dirty, run, 
         <button className="quiet" type="button" autoFocus disabled={blocked} onClick={() => setInspection(null)}>Закрыть</button>
         {inspection.translationStale && <>
           <button type="button" disabled={blocked || !canTranslate} onClick={() => transfer('translate')}>Обновить перевод</button>
-          <button type="button" className="bento-btn-primary primary" disabled={blocked || inspection.missing.length > 0}
+          <button type="button" className="studio-btn-primary primary" disabled={blocked || inspection.missing.length > 0}
             onClick={() => transfer('confirm')}>Скачать с устаревшим переводом</button>
         </>}
       </div>
@@ -66,7 +66,7 @@ export function PackageTransfer({ api, chatId, messageId, disabled, dirty, run, 
       <p className="error" role="alert">{error}</p>
       <div className="studio-controls">
         <button className="quiet" type="button" autoFocus disabled={blocked} onClick={() => setError('')}>Закрыть</button>
-        <button className="bento-btn-primary primary" type="button" disabled={blocked} onClick={() => transfer('inspect')}>Повторить</button>
+        <button className="studio-btn-primary primary" type="button" disabled={blocked} onClick={() => transfer('inspect')}>Повторить</button>
       </div>
     </StudioDialog>}
   </>

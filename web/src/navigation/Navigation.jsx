@@ -23,11 +23,11 @@ export function Confirmation({
   const tone = danger === false ? 'primary' : danger === true ? 'danger' : variant
   return (
     <StudioDialog title={title} onCancel={onCancel} returnFocus={returnFocus}>
-      <p className="bento-dialog-body">{children}</p>
-      <div className="studio-controls bento-dialog-actions">
+      <p className="studio-dialog-body">{children}</p>
+      <div className="studio-controls studio-dialog-actions">
         <button
           type="button"
-          className="bento-btn bento-btn-ghost"
+          className="studio-btn studio-btn-ghost"
           autoFocus
           onClick={event => {
             blurOnPointerClick(event)
@@ -38,7 +38,7 @@ export function Confirmation({
         </button>
         <button
           type="button"
-          className={`bento-btn ${tone === 'primary' ? 'bento-btn-primary' : 'bento-btn-danger'}`}
+          className={`studio-btn ${tone === 'primary' ? 'studio-btn-primary' : 'studio-btn-danger'}`}
           onClick={event => {
             blurOnPointerClick(event)
             onConfirm()
@@ -60,21 +60,21 @@ export function ConnectionStatus({ health, checkHealth, className = '' }) {
 
   return (
     <div
-      className={`bento-connection connection${className ? ` ${className}` : ''}`}
+      className={`studio-connection connection${className ? ` ${className}` : ''}`}
       data-state={state}
     >
-      <div className="bento-connection-status" role="status" aria-live="polite">
+      <div className="studio-connection-status" role="status" aria-live="polite">
         <span
           aria-hidden="true"
-          className={`bento-dot-pulse dot${authorized ? ' ready' : ''}`}
+          className={`studio-status-mark dot${authorized ? ' is-ready ready' : ''}`}
           data-state={state}
         />
-        <span className="bento-connection-label">{label}</span>
+        <span>{label}</span>
       </div>
       {health && !authorized && typeof checkHealth === 'function' && (
         <button
           type="button"
-          className="bento-btn bento-btn-chrome bento-btn-ghost"
+          className="studio-btn studio-btn-ghost"
           onClick={event => {
             blurOnPointerClick(event)
             checkHealth()
@@ -95,7 +95,7 @@ const TABS = [
 export function Navigation({ screen, setScreen, create, busy = false, health, checkHealth, className = '' }) {
   const tabs = (
     <nav
-      className={`bento-tabs studio-tabs${className ? ` ${className}` : ''}`}
+      className={`studio-tabs${className ? ` ${className}` : ''}`}
       aria-label="Разделы студии"
     >
       {TABS.map(([value, label]) => {
@@ -104,7 +104,7 @@ export function Navigation({ screen, setScreen, create, busy = false, health, ch
           <button
             key={value}
             type="button"
-            className={`bento-tab${active ? ' is-active' : ''}`}
+            className={`studio-tab${active ? ' is-active' : ''}`}
             aria-current={active ? 'page' : undefined}
             data-active={active ? 'true' : 'false'}
             onClick={event => {
@@ -123,12 +123,12 @@ export function Navigation({ screen, setScreen, create, busy = false, health, ch
   if (!hasExtras) return tabs
 
   return (
-    <div className="bento-nav-group">
+    <div className="studio-nav-group">
       {tabs}
       {typeof create === 'function' && (
         <button
           type="button"
-          className="bento-btn bento-btn-chrome bento-btn-primary"
+          className="studio-btn studio-btn-ink"
           disabled={busy}
           onClick={event => {
             blurOnPointerClick(event)
@@ -175,10 +175,10 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
     .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))
 
   return (
-    <section className="bento-chat-list studio-chat-list" aria-label="Управление чатами">
-      <div className="bento-chat-filters chat-filters">
+    <section className="studio-chat-list" aria-label="Управление чатами">
+      <div className="chat-filters">
         <button
-          className="bento-btn bento-btn-chrome bento-btn-primary studio-new"
+          className="studio-btn studio-btn-ink studio-new"
           type="button"
           disabled={busy || loading}
           onClick={event => {
@@ -189,24 +189,22 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
           <Icon name="add" size={16} />
           <span>Новый чат</span>
         </button>
-        <label className="bento-chat-search chat-search">
-          <Icon name="search" size={16} className="bento-search-icon" />
+        <label className="chat-search">
+          <Icon name="search" size={16} />
           <span className="sr-only">Поиск по чатам</span>
           <input
             ref={input}
-            className="bento-input"
+            className="studio-input"
             type="search"
             placeholder="Поиск по чатам"
             value={query}
             onChange={event => setQuery(event.target.value)}
           />
         </label>
-        <div className="bento-tabs bento-segments studio-segments" role="group" aria-label="Состояние чатов">
+        <div className="studio-segments" role="group" aria-label="Состояние чатов">
           <button
             type="button"
-            className={`bento-tab${!archive ? ' is-active' : ''}`}
             aria-pressed={!archive}
-            data-active={!archive ? 'true' : 'false'}
             onClick={event => {
               blurOnPointerClick(event)
               setArchive(false)
@@ -216,9 +214,7 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
           </button>
           <button
             type="button"
-            className={`bento-tab${archive ? ' is-active' : ''}`}
             aria-pressed={archive}
-            data-active={archive ? 'true' : 'false'}
             onClick={event => {
               blurOnPointerClick(event)
               setArchive(true)
@@ -229,13 +225,13 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
         </div>
       </div>
 
-      <div className="bento-chat-scroll chat-scroll">
+      <div className="chat-scroll">
         {failure ? (
-          <p className="bento-chat-empty" role="alert">
+          <p className="studio-chat-empty" role="alert">
             {failure}{' '}
             <button
               type="button"
-              className="bento-btn bento-btn-ghost"
+              className="studio-btn studio-btn-ghost"
               onClick={event => {
                 blurOnPointerClick(event)
                 if (query.trim()) recheck(value => value + 1)
@@ -246,25 +242,24 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
             </button>
           </p>
         ) : searching || loading ? (
-          <p className="bento-chat-empty" role="status">{searching ? 'Поиск…' : 'Загрузка чатов…'}</p>
+          <p className="studio-chat-empty" role="status">{searching ? 'Поиск…' : 'Загрузка чатов…'}</p>
         ) : visible.length === 0 ? (
-          <p className="bento-chat-empty">{query.trim() ? 'Совпадений нет.' : archive ? 'Архив пуст.' : 'Сохранённых чатов пока нет.'}</p>
+          <p className="studio-chat-empty">{query.trim() ? 'Совпадений нет.' : archive ? 'Архив пуст.' : 'Сохранённых чатов пока нет.'}</p>
         ) : (
-          <ul className="bento-chat-rows chat-rows">
+          <ul className="chat-rows">
             {visible.map(chat => {
               const isCurrent = chat.id === active
               const titleText = chat.title || 'Новый чат'
               return (
                 <li
                   key={chat.id}
-                  className={`bento-chat-item${isCurrent ? ' is-current' : ''}${archive ? ' is-archived' : ''}`}
                   data-current={isCurrent}
                   data-archived={archive}
                 >
-                  <div className="bento-chat-item-body chat-row-content">
+                  <div className="chat-row-content">
                     {rename?.id === chat.id ? (
                       <form
-                        className="bento-chat-rename studio-controls"
+                        className="studio-chat-rename studio-controls"
                         aria-labelledby={renameHeadingId}
                         onSubmit={async event => {
                           event.preventDefault()
@@ -274,10 +269,10 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
                           }
                         }}
                       >
-                        <label id={renameHeadingId} className="bento-chat-rename-label">
+                        <label id={renameHeadingId} className="studio-chat-rename-label">
                           <span>Название</span>
                           <input
-                            className="bento-input"
+                            className="studio-input"
                             autoFocus
                             required
                             maxLength={160}
@@ -286,14 +281,14 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
                           />
                         </label>
                         <button
-                          className="bento-btn bento-btn-primary"
+                          className="studio-btn studio-btn-primary"
                           type="submit"
                           disabled={busy || !rename.title.trim()}
                         >
                           Сохранить
                         </button>
                         <button
-                          className="bento-btn bento-btn-ghost"
+                          className="studio-btn studio-btn-ghost"
                           type="button"
                           onClick={event => {
                             blurOnPointerClick(event)
@@ -305,12 +300,12 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
                         </button>
                       </form>
                     ) : archive ? (
-                      <div className="bento-chat-title studio-chat-title" title={titleText}>
+                      <div className="studio-chat-title" title={titleText}>
                         {titleText}
                       </div>
                     ) : (
                       <button
-                        className="bento-chat-title studio-chat-title quiet"
+                        className="studio-chat-title quiet"
                         type="button"
                         aria-current={isCurrent ? 'true' : undefined}
                         title={titleText}
@@ -324,15 +319,15 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
                       </button>
                     )}
 
-                    <div className="bento-chat-meta chat-row-meta">
+                    <div className="chat-row-meta">
                       <time dateTime={chat.updatedAt}>{date.format(new Date(chat.updatedAt))}</time>
-                      {chat.pinned && <span className="bento-chip">Закреплён</span>}
-                      {hasDraft(chat.id) && <span className="bento-chip">Черновик</span>}
+                      {chat.pinned && <span className="studio-chip">Закреплён</span>}
+                      {hasDraft(chat.id) && <span className="studio-chip">Черновик</span>}
                     </div>
                   </div>
 
                   <details
-                    className="bento-chat-actions chat-actions"
+                    className="chat-actions"
                     onToggle={event => {
                       const menu = event.currentTarget
                       if (!menu.open) return
@@ -350,14 +345,14 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
                     }}
                   >
                     <summary
-                      className="bento-btn bento-btn-ghost"
+                      className="studio-btn studio-btn-ghost"
                       aria-label={`Действия с чатом «${titleText}»`}
                       onClick={blurOnPointerClick}
                     >
                       <Icon name="more" size={16} />
                     </summary>
                     <div
-                      className="bento-chat-menu chat-actions-list"
+                      className="chat-actions-list"
                       onClick={event => {
                         const button = event.target.closest('button')
                         if (button && button.disabled === false) {
@@ -372,7 +367,7 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
                       {!archive && (
                         <button
                           type="button"
-                          className="bento-btn bento-btn-ghost"
+                          className="studio-btn studio-btn-ghost"
                           disabled={busy}
                           onClick={event => {
                             blurOnPointerClick(event)
@@ -384,7 +379,7 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
                       )}
                       <button
                         type="button"
-                        className="bento-btn bento-btn-ghost"
+                        className="studio-btn studio-btn-ghost"
                         data-rename
                         disabled={busy}
                         onClick={event => {
@@ -396,7 +391,7 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
                       </button>
                       <button
                         type="button"
-                        className="bento-btn bento-btn-ghost"
+                        className="studio-btn studio-btn-ghost"
                         disabled={busy}
                         onClick={async event => {
                           blurOnPointerClick(event)
@@ -407,7 +402,7 @@ export function ChatList({ summaries, active, busy, loading, error, retry, open,
                       </button>
                       <button
                         type="button"
-                        className="bento-btn bento-btn-danger"
+                        className="studio-btn studio-btn-danger"
                         disabled={busy}
                         onClick={event => {
                           blurOnPointerClick(event)
