@@ -151,6 +151,22 @@ function References({ items, change, disabled, reportError }) {
 export function App() {
   const [screen, setScreen] = useStudioScreen()
   const preferences = useStudioSettings()
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('embed') !== 'mosaic-nano-banana') return
+    const localOrigin = new URL(window.location.href).origin
+    if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(localOrigin.replace(/^https?:\/\//, ''))) return
+    const channel = 'mosaic-nano-banana'
+    const sendReady = () => window.parent?.postMessage({ channel, type: 'studio:ready' }, localOrigin)
+    const onMessage = event => {
+      if (event.origin !== localOrigin || event.data?.channel !== channel) return
+      if (event.data.type !== 'host:theme') return
+      document.documentElement.style.setProperty('--mosaic-accent', event.data.primaryColor || '')
+    }
+    sendReady()
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
   const workspaceTitle = useRef(null)
   const briefInput = useRef(null)
   const focusWorkspace = useRef(false)

@@ -1,5 +1,6 @@
 ﻿import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import next from 'next';
 import { createApp } from './app.mjs';
 import { openStore } from './store.mjs';
@@ -10,6 +11,26 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const hostname = '127.0.0.1';
 const port = Number(process.env.STUDIO_PORT ?? 4318);
 
+function prepareDataDirectory() {
+  if (process.env.STUDIO_DATA_DIR) {
+    mkdirSync(process.env.STUDIO_DATA_DIR, { recursive: true });
+    return resolve(process.env.STUDIO_DATA_DIR);
+  }
+  if (process.env.MOSAIC_TASK_DIR) {
+    const target = resolve(process.env.MOSAIC_TASK_DIR);
+    mkdirSync(target, { recursive: true });
+    const source = resolve(root, '.local-data');
+    if (!existsSync(resolve(target, 'studio.sqlite'))) {
+      for (const name of ['studio.sqlite', 'studio.sqlite-wal', 'studio.sqlite-shm']) {
+        const sourceFile = resolve(source, name);
+        if (existsSync(sourceFile)) copyFileSync(sourceFile, resolve(target, name));
+      }
+    }
+    return target;
+  }
+  return resolve(root, '.local-data');
+}
+
 async function launch() {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('STUDIO_PORT must be an integer between 1 and 65535.');
@@ -19,7 +40,7 @@ async function launch() {
   const frontend = next({ dev: false, dir: root, hostname, port });
   await frontend.prepare();
 
-  const store = openStore(resolve(process.env.STUDIO_DATA_DIR || resolve(root, '.local-data')));
+  const store = openStore(prepareDataDirectory());
   const app = createApp({ store, codex: createCodex(), engine, render: frontend.getRequestHandler() });
   const server = app.listen(port, hostname, () => console.log(`http://${hostname}:${port}`));
   server.once('error', error => {

@@ -3,7 +3,7 @@ import '../web/src/ux-review.css'
 import '../web/src/creative/studio.css'
 
 export const metadata = {
-  title: 'Чёткий кадр',
+  title: 'Nano Banana Prompt Generator',
   description: 'Локальная студия промптов для Nano Banana Pro',
 }
 

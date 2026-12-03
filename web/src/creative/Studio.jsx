@@ -3,7 +3,7 @@
 export function StudioBrand() {
   return <div className="studio-brand">
     <i aria-hidden="true" />
-    <strong>Чёткий кадр</strong>
+    <strong>Nano Banana Prompt Generator</strong>
   </div>
 }
 
