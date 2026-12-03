@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useState } from 'react'
 import { api } from '../api'
 import { Icon } from '../creative/Icon'
+import { BentoCard } from '../creative/Studio'
 import { Confirmation } from '../navigation/Navigation'
 
 const defaults = { theme: 'reference', art: 'on', language: 'en', format: 'natural', detail: 'balanced' }
@@ -256,8 +257,9 @@ export function Settings({ preferences, health, checkHealth, openChats, onOpenEd
       )}
 
       <div className="bento-settings-grid settings-grid">
-        <section
-          className="bento-card bento-fieldset"
+        <BentoCard
+          as="section"
+          className="bento-fieldset"
           aria-labelledby={appearanceId}
           aria-disabled={busy || undefined}
           data-disabled={busy ? 'true' : undefined}
@@ -351,10 +353,11 @@ export function Settings({ preferences, health, checkHealth, openChats, onOpenEd
               </label>
             </div>
           </div>
-        </section>
+        </BentoCard>
 
-        <section
-          className="bento-card bento-fieldset"
+        <BentoCard
+          as="section"
+          className="bento-fieldset"
           aria-labelledby={editorId}
           aria-disabled={busy || undefined}
           data-disabled={busy ? 'true' : undefined}
@@ -376,9 +379,9 @@ export function Settings({ preferences, health, checkHealth, openChats, onOpenEd
               detailed: 'Подробно',
             })}
           </div>
-        </section>
+        </BentoCard>
 
-        <section className="bento-card bento-fieldset" aria-labelledby={dataId}>
+        <BentoCard as="section" className="bento-fieldset" aria-labelledby={dataId}>
           <header className="bento-card-header">
             <Icon name="layers" size={18} className="bento-card-icon" />
             <h2 id={dataId} className="bento-card-title">Codex и данные</h2>
@@ -428,7 +431,7 @@ export function Settings({ preferences, health, checkHealth, openChats, onOpenEd
               </button>
             </div>
           </div>
-        </section>
+        </BentoCard>
       </div>
 
       <div className="bento-settings-footer">

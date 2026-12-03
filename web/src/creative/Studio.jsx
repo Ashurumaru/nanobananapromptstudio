@@ -133,7 +133,7 @@ export function StudioBrand({ subtitle }) {
 export function EmptyPrompt({ loading, showArt = true }) {
   const headingId = useId()
   return (
-    <BentoCard as="div" className="empty-result studio-empty bento-empty-card" aria-labelledby={headingId}>
+    <div className="empty-result studio-empty bento-empty-card" aria-labelledby={headingId}>
       {showArt && (
         <div className="bento-empty-art" aria-hidden="true">
           <img className="bento-empty-art-img" src="/marble-ridge.webp" alt="" />
@@ -149,7 +149,7 @@ export function EmptyPrompt({ loading, showArt = true }) {
         <span className="bento-pill">Nano Banana Pro</span>
         <p id={headingId}>{loading ? 'Загрузка чата…' : 'Здесь появится промпт после сборки.'}</p>
       </div>
-    </BentoCard>
+    </div>
   )
 }
 
