@@ -47,7 +47,7 @@ export function openStore(directory) {
     }
   };
   return {
-    directory,
+    directory, db,
     settings: () => ({ ...defaults, ...Object.fromEntries(readSettings.all().map(({ key, value }) => [key, value])) }),
     patchSettings: patch => transaction(() => {
       for (const [key, value] of Object.entries(patch)) writeSetting.run(key, value);

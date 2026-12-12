@@ -1,3 +1,5 @@
+import { generations } from './generations.mjs';
+import { chatSummary } from '../shared/chat-summary.mjs';
 import express from 'express';
 import { Writable } from 'node:stream';
 import multer from 'multer';
@@ -67,10 +69,6 @@ function plainText(value, limit, label, allowEmpty = false) {
 
 function now() {
   return new Date().toISOString();
-}
-
-function summary({ id, title, createdAt, updatedAt, pinned = false, archived = false }) {
-  return { id, title, createdAt, updatedAt, pinned, archived };
 }
 
 function findAssistant(chat, id) {
@@ -162,11 +160,19 @@ const validPrompt = value => typeof value === 'string' && value.trim().length > 
 const validGeneration = result => result && validPrompt(result.promptEn) && validPrompt(result.promptRu)
   && Array.isArray(result.assumptionsRu) && result.assumptionsRu.every(value => typeof value === 'string');
 
-export function createApp({ store, codex, engine, render }) {
+export function createApp({ store, codex, engine, render, driver, coreManaged = false }) {
   const app = express();
   app.disable('x-powered-by');
   app.use('/api', (req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    // The Windows CORE webview probes readiness before mounting the same-origin editor.
+    if (coreManaged && req.method === 'GET' && req.path === '/health'
+        && req.socket.remoteAddress === '127.0.0.1' && req.headers.host === '127.0.0.1:4319'
+        && req.headers.origin === 'http://tauri.localhost') {
+      res.vary('Origin');
+      res.set('Access-Control-Allow-Origin', 'http://tauri.localhost');
+      return next();
+    }
     const localHost = /^(127\.0\.0\.1|localhost)(:\d+)?$/i;
     let validOrigin = !req.headers.origin;
     if (req.headers.origin) {
@@ -249,13 +255,14 @@ export function createApp({ store, codex, engine, render }) {
     },
   });
 
+  generations(app,{store,getChat,findAssistant,checkRevision,invalid,driver});
   registerPreferences(app, { store, invalid });
   app.get('/api/chats', (req, res) => {
     const query = (typeof req.query.q === 'string' ? req.query.q : '').trim().toLocaleLowerCase('ru');
     const matches = value => value?.toLocaleLowerCase('ru').includes(query);
     const chats = store.all()
       .filter(chat => !query || matches(chat.title) || chat.messages.some(message => message.role === 'user' && matches(message.text)))
-      .map(summary)
+      .map(chatSummary)
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
     res.json({ chats });
   });
@@ -334,7 +341,7 @@ export function createApp({ store, codex, engine, render }) {
       const { promptEn, promptRu, assumptionsRu } = result;
       latest.messages.push(
         { id: randomUUID(), role: 'user', createdAt: now(), text: brief, references },
-        { id: randomUUID(), role: 'assistant', createdAt: now(), promptEn, promptRu, assumptionsRu, references, translationStale: false, revision: 0 },
+        { id: randomUUID(), role: 'assistant', createdAt: now(), promptEn, promptRu, assumptionsRu, references, ...(base ? {baseMessageId:base.id} : {}), translationStale: false, revision: 0 },
       );
       save(latest, [], op.record?.(latest.id));
       reply(res, latest.id);
@@ -390,6 +397,17 @@ export function createApp({ store, codex, engine, render }) {
   });
 
   const messageRoute = '/api/chats/:id/messages/:messageId';
+  app.post(messageRoute + '/branch', (req,res)=>{
+    const chat=getChat(req.params.id);
+    const source=findAssistant(chat,req.params.messageId);
+    checkRevision(source,req.body.revision);
+    const copy={...source,id:randomUUID(),createdAt:now(),baseMessageId:source.id,baseRevision:source.revision,revision:0,branch:true};
+    delete copy.baseVersion;
+    copy.originalBrief=source.originalBrief??chat.messages[chat.messages.indexOf(source)-1]?.text??'';
+    chat.messages.push(copy);
+    save(chat);
+    res.json({chat,messageId:copy.id});
+  });
   app.post(messageRoute + '/refinement/preview', async (req, res) => {
     const { id, messageId } = req.params;
     await withCodex(async () => res.json(await refinements.preview(id, messageId, req.body?.brief, req.body?.baseRevision)));

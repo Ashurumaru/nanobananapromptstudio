@@ -1,15 +1,32 @@
 'use client'
 
+import { Generation, GenerationTabs, useGenerations } from './Generations'
+import { chatSummary } from '../../shared/chat-summary.mjs'
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { ChatList, Navigation } from './navigation/Navigation'
+import { Confirmation } from './navigation/Navigation'
+import { AppSidebar } from './navigation/AppSidebar'
 import { Settings, useStudioScreen, useStudioSettings } from './settings/Settings'
 import { api, studioFeatures } from './api'
 import { Refinement } from './features/Refinement'
 import { PackageTransfer } from './features/PackageTransfer'
-import { StudioBrand, EmptyPrompt, PromptSources } from './creative/Studio'
+import { EmptyPrompt, PromptSources, StudioPanel } from './creative/Studio'
 import { Icon } from './creative/Icon'
+import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from './ui/Sidebar'
 
 const roles = ['персонаж', 'композиция', 'свет', 'стиль', 'фон']
+const aspectRatios = [
+  { value: '', label: 'Авто' },
+  { value: '1:1', label: '1:1' },
+  { value: '16:9', label: '16:9' },
+  { value: '9:16', label: '9:16' },
+  { value: '4:5', label: '4:5' },
+  { value: '3:2', label: '3:2' },
+]
+const formatModes = [
+  { value: 'natural', label: 'Связный текст' },
+  { value: 'sections', label: 'По разделам' },
+]
+
 const date = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short' })
 const promptKey = { en: 'promptEn', ru: 'promptRu' }
 const maxFiles = 12
@@ -43,8 +60,37 @@ async function validateImageDimensions(items) {
   }
 }
 
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // Fall back to execCommand when Clipboard API is unavailable or blocked.
+    }
+  }
+  const probe = document.createElement('textarea')
+  probe.value = text
+  probe.setAttribute('readonly', '')
+  probe.style.position = 'fixed'
+  probe.style.top = '-9999px'
+  probe.style.left = '-9999px'
+  document.body.appendChild(probe)
+  probe.select()
+  probe.setSelectionRange(0, text.length)
+  let copied = false
+  try {
+    copied = document.execCommand('copy')
+  } catch {
+    copied = false
+  } finally {
+    probe.remove()
+  }
+  return copied
+}
+
 function References({ items, change, disabled, reportError }) {
-  const input = useRef(null)
+  const fileInput = useRef(null)
   const picker = useRef(null)
   const cards = useRef(null)
   const pendingFocus = useRef(null)
@@ -85,7 +131,7 @@ function References({ items, change, disabled, reportError }) {
     const reordered = [...items]
     const [item] = reordered.splice(index, 1)
     reordered.splice(index + offset, 0, item)
-    pendingFocus.current = { index: index + offset, action: offset < 0 ? 'up' : 'down' }
+    pendingFocus.current = { index: index + offset, action: offset < 0 ? 'left' : 'right' }
     setOrderNotice(`«${item.name}»: позиция ${index + offset + 1} из ${items.length}.`)
     change(reordered)
   }
@@ -111,65 +157,53 @@ function References({ items, change, disabled, reportError }) {
         setDragging(false)
         if (!disabled) add(event.dataTransfer.files)
       }}>
-      <button className="quiet" ref={picker} type="button" onClick={() => input.current.click()} disabled={disabled}>
+      <button className="quiet" ref={picker} type="button" onClick={() => fileInput.current?.click()} disabled={disabled}>
         <Icon name="add" /> Добавить референсы
       </button>
-      <input ref={input} type="file" multiple accept={imageTypes.join(',')} hidden onChange={event => {
+      <span className="upload-hint">{items.length} из {maxFiles} · PNG, JPEG или WebP до 10 МиБ</span>
+      <input ref={fileInput} type="file" multiple accept={imageTypes.join(',')} hidden onChange={event => {
         add(event.target.files)
         event.target.value = ''
       }} />
     </div>
     <datalist id={roleList}>{roles.map(role => <option key={role} value={role} />)}</datalist>
     <p className="sr-only" role="status">{orderNotice}</p>
-    <div className="reference-grid">
-      {items.length > 0 && <ol className="references" ref={cards}>{items.map((item, index) =>
-        <li className="reference" key={item.id}>
-          <div className="preview"><img src={item.url} alt="" /><span aria-hidden="true">{index + 1}</span></div>
-          <div className="reference-body">
-            <span className="file-name">{item.name}</span>
-            <label className="reference-role">Роль
-              <input list={roleList} maxLength={60} aria-label={'Роль референса ' + (index + 1)} value={item.role}
-                disabled={disabled} onChange={event => change(items.map(entry =>
-                  entry.id === item.id ? { ...entry, role: event.target.value } : entry))} />
-            </label>
-            <div className="reference-actions">
-              <button className="quiet" type="button" data-action="up" aria-label={'Поднять референс ' + (index + 1)} disabled={disabled || index === 0} onClick={() => move(index, -1)}><Icon name="up" /></button>
-              <button className="quiet" type="button" data-action="down" aria-label={'Опустить референс ' + (index + 1)} disabled={disabled || index === items.length - 1} onClick={() => move(index, 1)}><Icon name="down" /></button>
-              <button type="button" data-action="remove" aria-label={'Убрать референс ' + (index + 1)} disabled={disabled} onClick={() => {
-                pendingFocus.current = { index: Math.min(index, items.length - 2), action: 'remove' }
-                setOrderNotice(`«${item.name}» удалён. Референсов: ${items.length - 1}.`)
-                if (item.file) URL.revokeObjectURL(item.url)
-                change(items.filter(entry => entry.id !== item.id))
-              }}><Icon name="close" /></button>
-            </div>
+    {items.length > 0 && <ol className="references" ref={cards} aria-label="Референсы" tabIndex={items.length > 2 ? 0 : undefined}>{items.map((item, index) =>
+      <li className="reference" key={item.id}>
+        <div className="preview"><img src={item.url} alt="" /><span aria-hidden="true">{index + 1}</span></div>
+        <div className="reference-body">
+          <span className="file-name" title={item.name}>{item.name}</span>
+          <label className="reference-role">Роль
+            <input list={roleList} maxLength={60} aria-label={'Роль референса ' + (index + 1)} value={item.role}
+              placeholder="персонаж, свет…" disabled={disabled} onChange={event => change(items.map(entry =>
+                entry.id === item.id ? { ...entry, role: event.target.value } : entry))} />
+          </label>
+          <div className="reference-actions">
+            <button className="quiet" type="button" data-action="left" aria-label={'Переместить референс ' + (index + 1) + ' влево'} disabled={disabled || index === 0} onClick={() => move(index, -1)}><Icon name="left" /></button>
+            <button className="quiet" type="button" data-action="right" aria-label={'Переместить референс ' + (index + 1) + ' вправо'} disabled={disabled || index === items.length - 1} onClick={() => move(index, 1)}><Icon name="right" /></button>
+            <button className="quiet" type="button" data-action="remove" aria-label={'Убрать референс ' + (index + 1)} disabled={disabled} onClick={() => {
+              pendingFocus.current = { index: Math.min(index, items.length - 2), action: 'remove' }
+              setOrderNotice(`«${item.name}» удалён. Референсов: ${items.length - 1}.`)
+              if (item.file) URL.revokeObjectURL(item.url)
+              change(items.filter(entry => entry.id !== item.id))
+            }}><Icon name="close" /></button>
           </div>
-        </li>)}</ol>}
-    </div>
+        </div>
+      </li>)}</ol>}
   </>
 }
 
-export function App() {
+function StudioApp() {
+  const { openSidebar } = useSidebar()
   const [screen, setScreen] = useStudioScreen()
   const preferences = useStudioSettings()
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('embed') !== 'mosaic-nano-banana') return
-    const localOrigin = new URL(window.location.href).origin
-    if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(localOrigin.replace(/^https?:\/\//, ''))) return
-    const channel = 'mosaic-nano-banana'
-    const sendReady = () => window.parent?.postMessage({ channel, type: 'studio:ready' }, localOrigin)
-    const onMessage = event => {
-      if (event.origin !== localOrigin || event.data?.channel !== channel) return
-      if (event.data.type !== 'host:theme') return
-      document.documentElement.style.setProperty('--mosaic-accent', event.data.primaryColor || '')
-    }
-    sendReady()
-    window.addEventListener('message', onMessage)
-    return () => window.removeEventListener('message', onMessage)
-  }, [])
+  const studio = useGenerations()
   const workspaceTitle = useRef(null)
   const briefInput = useRef(null)
   const focusWorkspace = useRef(false)
+  const pendingHistoryFocus = useRef(false)
+  const confirmResolver = useRef(null)
+  const copyTimer = useRef(null)
   const generateHintId = useId()
 
   const [health, setHealth] = useState(null)
@@ -187,22 +221,43 @@ export function App() {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [confirmDialog, setConfirmDialog] = useState(null)
   const [failedGeneration, setFailedGeneration] = useState({})
   const chat = chats[active]
   const results = chat?.messages.filter(message => message.role === 'assistant') ?? []
   const result = results.find(message => message.id === selections[active]) ?? results.at(-1)
+
   useLayoutEffect(() => {
     if (job || screen !== 'editor' || !focusWorkspace.current) return
     focusWorkspace.current = false
     const target = result ? workspaceTitle : briefInput
     target.current?.focus()
   }, [active, job, screen, result])
+
+  useLayoutEffect(() => {
+    if (screen !== 'editor' || !pendingHistoryFocus.current) return
+    pendingHistoryFocus.current = false
+    const node = document.getElementById('chat-history')
+    if (node) {
+      node.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      node.focus({ preventScroll: true })
+    }
+  }, [screen])
+
+  useEffect(() => () => {
+    clearTimeout(copyTimer.current)
+    confirmResolver.current?.(false)
+    confirmResolver.current = null
+  }, [])
+
   const editId = result && draftKey(active, result.id)
   const composerId = draftKey(active, result?.id)
   const draft = drafts[composerId] ?? {
     brief: '',
+    ratio: '',
     items: (result?.references ?? []).flatMap(attachment => {
-      const reference = chat.references.find(item => item.id === attachment.id)
+      const reference = chat?.references.find(item => item.id === attachment.id)
       return reference ? [{ ...reference, role: attachment.role }] : []
     }),
   }
@@ -214,8 +269,29 @@ export function App() {
   const value = edit[field] ?? result?.[field] ?? ''
   const dirty = Object.keys(edit).length > 0
 
+  function askConfirmation({ title, message, action = 'Продолжить' }) {
+    return new Promise(resolve => {
+      confirmResolver.current?.(false)
+      confirmResolver.current = resolve
+      setConfirmDialog({ title, message, action })
+    })
+  }
+
+  function settleConfirmation(accepted) {
+    const resolve = confirmResolver.current
+    confirmResolver.current = null
+    setConfirmDialog(null)
+    resolve?.(accepted)
+  }
+
+  function openChatsFromSettings() {
+    pendingHistoryFocus.current = true
+    openSidebar()
+    setScreen('editor')
+  }
+
   function accept(updated) {
-    const { messages, references, ...summary } = updated
+    const summary = chatSummary(updated)
     setChats(previous => ({ ...previous, [updated.id]: updated }))
     setSummaries(previous => [summary, ...previous.filter(item => item.id !== summary.id)]
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
@@ -224,6 +300,7 @@ export function App() {
   function select(id) {
     setActive(id)
     setNotice('')
+    setCopied(false)
     try { localStorage.setItem('nano-banana-chat', id) } catch { /* optional preference */ }
   }
 
@@ -297,12 +374,13 @@ export function App() {
     const existing = attempts.current.get(signature)
     const key = existing ?? crypto.randomUUID()
     attempts.current.set(signature, key)
-    const value = await action(key)
+    const resultValue = await action(key)
     attempts.current.delete(signature)
-    return value
+    return resultValue
   }
 
   function open(id) {
+    studio.select(null)
     void run('Открываем чат…', async () => {
       accept((await api.chat(id)).chat)
       select(id)
@@ -317,6 +395,7 @@ export function App() {
   }
 
   function create() {
+    studio.select(null)
     void run('Создаём чат…', async () => {
       const { chat: created } = await createChat()
       if (!active && drafts[composerId]) {
@@ -339,20 +418,30 @@ export function App() {
     if (!(sourceText ?? result[promptKey[source]])?.trim()) {
       throw new Error('Заполните актуальный исходный промпт перед доработкой.')
     }
-    if (!dirty && !result.sourceLang && !window.confirm('Использовать открытый язык как источник доработки?')) return null
     return { lang: source, ...(sourceText !== undefined ? { text: sourceText } : {}) }
   }
 
-  function generate(event) {
+  async function generate(event) {
     event.preventDefault()
+    if (lock.current) return
+    const validationError = validateReferences(draft.items)
+    if (validationError) {
+      setError({ scope: active, message: validationError })
+      return
+    }
+    if (result && !dirty && result.translationStale && !result.sourceLang) {
+      const accepted = await askConfirmation({
+        title: 'Использовать открытый язык?',
+        message: 'Перевод результата устарел, а исходный язык не зафиксирован. Использовать открытый язык как источник доработки?',
+        action: 'Использовать',
+      })
+      if (!accepted) return
+    }
     void run('Codex готовит промпт…', async () => {
       let id = active
       let key = composerId
       try {
-        const validationError = validateReferences(draft.items)
-        if (validationError) throw new Error(validationError)
         const source = baseSource()
-        if (source === null) return
         await validateImageDimensions(draft.items)
         if (!id) {
           const { chat: created } = await createChat()
@@ -377,13 +466,18 @@ export function App() {
           })
           changeDraft(key, { items })
         }
+        const rawBrief = draft.brief.trim()
+        const submittedBrief = draft.ratio && !rawBrief.includes(draft.ratio)
+          ? `${rawBrief}\nСоотношение сторон: ${draft.ratio}`
+          : rawBrief
         const payload = {
-          brief: draft.brief.trim(),
-          references: items.map(({ id, role }) => ({ id, role: role.trim() })),
+          brief: submittedBrief,
+          references: items.map(({ id: refId, role }) => ({ id: refId, role: role.trim() })),
           ...(result ? { baseMessageId: result.id, baseRevision: revision, baseSource: source } : {}),
         }
         const signature = JSON.stringify(['generate', id, payload])
         const { chat: updated } = await retry(signature, token => api.generate(id, payload, token))
+        focusWorkspace.current = true
         accept(updated)
         setLang(preferences.settings.language)
         setSelections(previous => ({ ...previous, [id]: undefined }))
@@ -397,11 +491,13 @@ export function App() {
   }
 
   function changePrompt(text) {
+    // Pin the edited version even if another window appends a copy before reload.
+    if (selections[active] !== result.id) setSelections(previous => ({ ...previous, [active]: result.id }))
     setEdits(previous => {
       const updated = { ...previous[editId]?.values }
       if (text === (result[field] ?? '')) delete updated[field]
       else updated[field] = text
-      return { ...previous, [editId]: Object.keys(updated).length ? { revision, values: updated } : undefined }
+      return { ...previous, [editId]: Object.keys(updated).length ? { revision, values: updated, lang } : undefined }
     })
   }
 
@@ -409,20 +505,106 @@ export function App() {
     setEdits(previous => ({ ...previous, [editId]: undefined }))
   }
 
-  function save() {
+  const [restored, setRestored] = useState(false)
+  useLayoutEffect(() => {
+    try {
+      const journal = JSON.parse(localStorage.getItem('nb-edit-journal') || '{}')
+      if (journal.edits) setEdits(journal.edits)
+      if (journal.selections) setSelections(journal.selections)
+    } catch {}
+    setRestored(true)
+  }, [])
+  useLayoutEffect(() => {
+    if (!restored) return
+    try { localStorage.setItem('nb-edit-journal', JSON.stringify({ edits, selections })) } catch {}
+  }, [restored, edits, selections])
+
+  const blank = Object.values(edit).some(text => !text.trim())
+  useEffect(() => {
+    if (!dirty || blank || job || error || loading || confirmDialog) return
+    const timer = setTimeout(() => {
+      void run('Сохраняем промпт…', async () => {
+        accept((await api.save(active, result.id, { ...edit, revision, sourceLang: editState.lang ?? lang })).chat)
+        clearEdits()
+      })
+    }, 850)
+    return () => clearTimeout(timer)
+  }, [editId, editState, job, error, loading, confirmDialog])
+
+  async function switchLanguage(target) {
+    if (target === lang) return
+    const stale = dirty ? Object.hasOwn(edit, field) && !blank : result.translationStale && (!result.sourceLang || lang === result.sourceLang)
+    if (authorized && stale && !Object.hasOwn(edit, promptKey[target])) {
+      if (await askConfirmation({title:'Обновить перевод?', message:'Codex заменит текст ' + target.toUpperCase() + '. Отмена откроет прежний текст.',action:'Обновить'})) {
+        await translate()
+        return
+      }
+    }
+    setLang(target)
+  }
+
+  function switchVersion(id) {
+    const activate = () => {
+      setSelections(previous => ({ ...previous, [active]: id }))
+      setError(null)
+      setNotice(drafts[composerId] ? 'Черновик оставлен у предыдущей версии промпта.' : '')
+    }
+    if (!dirty) return activate()
+    if (blank) {
+      activate()
+      setNotice('Пустой текст оставлен в черновике предыдущей версии.')
+      return
+    }
+    if (error?.code === 'REVIEW_CONFLICT') return
     void run('Сохраняем промпт…', async () => {
-      accept((await api.save(active, result.id, { ...edit, revision, sourceLang: lang })).chat)
+      accept((await api.save(active, result.id, { ...edit, revision, sourceLang: editState.lang ?? lang })).chat)
       clearEdits()
-      setNotice('Промпт сохранён.')
+      activate()
     })
   }
 
-  function translate() {
+  function branch() {
+    void run('Создаём версию…', async () => {
+      const created = await api.branch(active,result.id,revision)
+      accept(created.chat)
+      setSelections(previous=>({...previous,[active]:created.messageId}))
+      setNotice('Создана отдельная версия. Исходная сохранена.')
+    })
+  }
+
+  async function copyPrompt() {
+    if (!value) return
+    const ok = await copyText(value)
+    if (ok) {
+      setError(null)
+      setNotice('Промпт скопирован.')
+      setCopied(true)
+      clearTimeout(copyTimer.current)
+      copyTimer.current = setTimeout(() => setCopied(false), 2000)
+    } else {
+      setError({ scope: active, message: 'Не удалось скопировать промпт в буфер обмена.' })
+    }
+  }
+
+  async function translate() {
+    if (lock.current) return
     const target = lang === 'en' ? 'ru' : 'en'
-    if (Object.hasOwn(edit, promptKey[target]) &&
-        !window.confirm('Заменить несохранённый текст на другом языке переводом?')) return
-    if (result.translationStale && result.sourceLang && lang !== result.sourceLang && !Object.hasOwn(edit, field) &&
-        !window.confirm('Открыт устаревший перевод. Использовать его как источник и заменить актуальный текст?')) return
+    if (Object.hasOwn(edit, promptKey[target])) {
+      const accepted = await askConfirmation({
+        title: 'Заменить несохранённый текст?',
+        message: 'Заменить несохранённый текст на другом языке переводом?',
+        action: 'Заменить',
+      })
+      if (!accepted) return
+    }
+    if (result.translationStale && result.sourceLang && lang !== result.sourceLang && !Object.hasOwn(edit, field)) {
+      const accepted = await askConfirmation({
+        title: 'Использовать устаревший перевод?',
+        message: 'Открыт устаревший перевод. Использовать его как источник и заменить актуальный текст?',
+        action: 'Перевести',
+      })
+      if (!accepted) return
+    }
     void run('Codex переводит промпт…', () => translatePrompt(lang, value))
   }
 
@@ -441,15 +623,21 @@ export function App() {
 
   async function saveForTransfer() {
     if (!dirty) return
-    accept((await api.save(active, result.id, { ...edit, revision, sourceLang: lang })).chat)
+    accept((await api.save(active, result.id, { ...edit, revision, sourceLang: editState.lang ?? lang })).chat)
     clearEdits()
     setNotice('Правки сохранены.')
   }
 
   async function translateForTransfer(sourceLang) {
     const target = sourceLang === 'en' ? 'ru' : 'en'
-    if (Object.hasOwn(edit, promptKey[target]) &&
-        !window.confirm('Заменить несохранённый текст переводом?')) return false
+    if (Object.hasOwn(edit, promptKey[target])) {
+      const accepted = await askConfirmation({
+        title: 'Заменить несохранённый текст?',
+        message: 'Заменить несохранённый текст переводом?',
+        action: 'Заменить',
+      })
+      if (!accepted) return false
+    }
     const text = edit[promptKey[sourceLang]] ?? result[promptKey[sourceLang]]
     if (!text.trim()) throw new Error('Введите исходный текст для перевода.')
     await translatePrompt(sourceLang, text)
@@ -487,8 +675,13 @@ export function App() {
     })
   }
 
-  function rebaseEdits() {
-    if (!window.confirm('Применить поля черновика поверх актуальной версии при следующем сохранении?')) return
+  async function rebaseEdits() {
+    const accepted = await askConfirmation({
+      title: 'Оставить правки черновика?',
+      message: 'Применить поля черновика поверх актуальной версии при следующем сохранении?',
+      action: 'Оставить правки',
+    })
+    if (!accepted) return
     setEdits(previous => ({
       ...previous, [editId]: { ...previous[editId], revision: result.revision },
     }))
@@ -501,7 +694,8 @@ export function App() {
 
   const belongsTo = (key, id) => JSON.parse(key)[0] === id
   const hasDraft = id => Object.keys(drafts).some(key => belongsTo(key, id)) ||
-    Object.entries(edits).some(([key, edit]) => edit && belongsTo(key, id))
+    Object.entries(edits).some(([key, entry]) => entry && belongsTo(key, id))
+
   async function manage(id, patch) {
     if (lock.current) return false
     lock.current = true
@@ -519,6 +713,7 @@ export function App() {
       setJob('')
     }
   }
+
   async function remove(id) {
     if (lock.current) return false
     lock.current = true
@@ -526,9 +721,10 @@ export function App() {
     setListError('')
     try {
       await api.deleteChat(id)
-      for (const [key, draft] of Object.entries(drafts)) {
+      void studio.refresh().catch(()=>{})
+      for (const [key, itemDraft] of Object.entries(drafts)) {
         if (belongsTo(key, id)) {
-          for (const item of draft.items) if (item.file) URL.revokeObjectURL(item.url)
+          for (const item of itemDraft.items) if (item.file) URL.revokeObjectURL(item.url)
         }
       }
       const without = (state, matches) => Object.fromEntries(Object.entries(state).filter(([key]) => !matches(key)))
@@ -549,118 +745,228 @@ export function App() {
     }
   }
 
-  return <div className="shell">
-    <header className="studio-masthead">
-      <StudioBrand />
-      <Navigation screen={screen} setScreen={setScreen} />
-      <div className="connection">
-        <div role="status"><span aria-hidden="true" className={'dot' + (authorized ? ' ready' : '')} />{health ? (authorized ? 'Codex подключён' : 'Codex недоступен') : 'Проверяем Codex…'}</div>
-        {health && !authorized && <button className="quiet" onClick={checkHealth}>Проверить снова</button>}
-      </div>
-    </header>
+  async function exportChat(chatSummary) {
+    await run('Экспортируем чат…', async () => {
+      const loaded = chats[chatSummary.id] ?? (await api.chat(chatSummary.id)).chat
+      if (!chats[chatSummary.id]) accept(loaded)
+      const blob = new Blob([JSON.stringify(loaded, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `nano-banana-chat-${loaded.id}.json`
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setNotice('Чат экспортирован.')
+    }, chatSummary.id)
+  }
 
-    <div className="studio-layout">
-      <aside className="studio-sidebar" aria-labelledby="chat-history">
-        <h2 id="chat-history" tabIndex={-1}>История чатов</h2>
-        {listError && <p role="alert">{listError}</p>}
-        <ChatList summaries={summaries} active={active} busy={Boolean(job)} loading={loading}
-          error={!error?.scope ? error?.message : undefined} retry={initialize} hasDraft={hasDraft}
-          open={open} manage={manage} remove={remove} create={create} />
-      </aside>
-    {screen === 'settings' && <main className="studio-subpage studio-settings-page">
-      <Settings preferences={preferences} health={health} checkHealth={checkHealth} openChats={() => document.getElementById('chat-history')?.focus()} />
-    </main>}
-    <main hidden={screen !== 'editor'} className="studio-main" data-has-result={Boolean(result)}>
-      <div className="workspace">
-        <header className="workspace-heading">
-          <h1 ref={workspaceTitle} tabIndex={-1} title={result ? chat?.title : undefined}>{result ? chat.title : 'Что в кадре?'}</h1>
-        </header>
-        {(result || job || loading) && <div className="studio-output">
-          <section className="panel result" aria-labelledby="result-heading" aria-busy={loading}>
-            <header className="panel-heading"><h2 id="result-heading">Промпт</h2></header>
-            {result ? <div className="panel-body result-body">
-              <div className="result-toolbar">
-                {results.length > 1 && <label className="version"><span>Версия</span>
-                  <select disabled={Boolean(job)} value={result.id} onChange={event => {
-                    const id = event.target.value
-                    setSelections(previous => ({ ...previous, [active]: id }))
-                    setError(null)
-                    setNotice(drafts[composerId] ? 'Черновик оставлен у предыдущей версии промпта.' : '')
-                  }}>{results.map((item, index) => <option key={item.id} value={item.id}>Промпт {index + 1}</option>)}</select>
-                </label>}
-                <div className="languages studio-segments" role="group" aria-label="Язык промпта">
-                  <button type="button" aria-pressed={lang === 'en'} disabled={Boolean(job)} onClick={() => setLang('en')}>EN</button>
-                  <button type="button" aria-pressed={lang === 'ru'} disabled={Boolean(job)} onClick={() => setLang('ru')}>RU</button>
-                </div>
-                <button className="quiet" type="button" disabled={!value || Boolean(job)} onClick={() => run('Копируем…', async () => {
-                  await navigator.clipboard.writeText(value)
-                  setNotice('Промпт скопирован.')
-                })}><Icon name="copy" /> <span className="copy-label">Копировать</span></button>
+  const composerCard = (
+    <StudioPanel as="section" col={2} title="Идея для кадра" headingLevel={result ? 'h2' : 'h1'}
+      leading={<SidebarTrigger />} aria-label="Сборка промпта">
+      <form className="panel composer studio-composer-form" aria-busy={loading} onSubmit={generate}>
+        <div className="panel-body">
+          <label className="sr-only" htmlFor="brief">Идея для кадра</label>
+          <textarea ref={briefInput} id="brief" placeholder="Опишите сцену, свет или настроение…" value={draft.brief}
+            disabled={Boolean(job) || loading} maxLength={30_000} onChange={event => changeDraft(composerId, { brief: event.target.value })} />
+          <div className="brief-meta">
+            <span>{draft.brief.length.toLocaleString('ru-RU')} / 30 000</span>
+            {draft.brief && <button className="quiet" type="button" disabled={Boolean(job) || loading}
+              onClick={() => changeDraft(composerId, { brief: '' })}>Очистить идею</button>}
+          </div>
+          <div className="studio-composer-options">
+            <div className="studio-option-group">
+              <span className="studio-option-label">Формат</span>
+              <div className="studio-segments" role="group" aria-label="Формат нового промпта">
+                {formatModes.map(mode => (
+                  <button key={mode.value} type="button"
+                    aria-pressed={preferences.settings.format === mode.value}
+                    disabled={preferences.busy || Boolean(job)}
+                    onClick={() => void preferences.change('format', mode.value)}>
+                    {mode.label}
+                  </button>
+                ))}
               </div>
-              {dirty && <p className="stale" role="status">Есть несохранённые изменения.</p>}
-              {result.translationStale && <p className="stale" role="status">Перевод устарел.</p>}
-              <textarea className="prompt-text" aria-label={lang === 'en' ? 'Промпт на английском' : 'Промпт на русском'}
-                lang={lang} maxLength={50_000} value={value} disabled={Boolean(job)} onChange={event => changePrompt(event.target.value)} />
-              <div className="result-actions">
-                <button disabled={!dirty || Boolean(job)} onClick={save}>Сохранить</button>
-                <button disabled={!authorized || !value.trim() || Boolean(job)} onClick={translate}>
-                  {lang === 'en' ? 'Перевести на русский' : 'Перевести на английский'}</button>
-                <Refinement key={'refinement-' + editId} api={studioFeatures} chatId={active} base={result}
-                  references={result.references.map(({ id, role }) => ({
-                    id, role, name: chat.references.find(item => item.id === id)?.name ?? id,
-                  }))}
-                  versionLabel={'Промпт ' + (results.indexOf(result) + 1)}
-                  disabled={!authorized || dirty || Boolean(job)} run={run} onApplied={acceptRefinement} />
+            </div>
+            <div className="studio-option-group">
+              <span className="studio-option-label">Пропорции кадра</span>
+              <div className="studio-segments" role="group" aria-label="Соотношение сторон">
+                {aspectRatios.map(option => (
+                  <button key={option.value || 'auto'} type="button"
+                    aria-pressed={(draft.ratio ?? '') === option.value}
+                    disabled={Boolean(job) || loading}
+                    onClick={() => changeDraft(composerId, { ratio: option.value })}>
+                    {option.value && <i aria-hidden="true" style={{ aspectRatio: option.label.replace(':', '/') }} />}
+                    {option.label}
+                  </button>
+                ))}
               </div>
-              {dirty && <p>Сохраните изменения, чтобы уточнить эту версию.</p>}
-              <PackageTransfer key={'package-' + editId} api={studioFeatures} chatId={active} messageId={result.id}
-                disabled={Boolean(job)} dirty={dirty} canTranslate={authorized} run={run}
-                beforeInspect={saveForTransfer} onTranslate={translateForTransfer} onDownload={downloadPackage} />
-              <PromptSources result={result} messages={chat.messages} />
-              {result.assumptionsRu?.length > 0 && <details><summary>Что добавила модель</summary><ul>{result.assumptionsRu.map((item, index) =>
-                <li key={index}>{item}</li>)}</ul></details>}
-            </div> : <EmptyPrompt loading={loading} />}
-          </section>
-        </div>}
-        <div className="studio-input">
+            </div>
+          </div>
+          <div className="studio-composer-actions">
+            <button className="studio-btn-primary primary generate" type="submit" aria-describedby={generateHintId}
+              disabled={!authorized || !draft.brief.trim() || Boolean(job) || loading}>
+              {failedGeneration[active] ? 'Повторить генерацию' : 'Собрать промпт'} <Icon name="arrow" />
+            </button>
+          </div>
+          <p className="generate-hint" id={generateHintId}>
+            {loading ? 'Загружаем чат…' : job ? '' : !health ? 'Проверяем подключение Codex…' :
+              !authorized ? 'Для сборки промпта нужен Codex.' : ''}
+          </p>
+          <details className="advanced">
+            <summary>Дополнительно <span>{{ brief: 'Кратко', balanced: 'Сбалансированно', detailed: 'Подробно' }[preferences.settings.detail]} · {preferences.settings.language.toUpperCase()}</span></summary>
+            {[
+              ['detail', 'Детализация', { brief: 'Кратко', balanced: 'Сбалансированно', detailed: 'Подробно' }],
+              ['language', 'Язык при открытии', { en: 'EN', ru: 'RU' }],
+            ].map(([key, label, options]) => (
+              <label key={key}>{label}
+                <select value={preferences.settings[key]} disabled={preferences.busy || Boolean(job)}
+                  onChange={event => void preferences.change(key, event.target.value)}>
+                  {Object.entries(options).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+            ))}
+          </details>
+          <References key={composerId} items={draft.items}
+            change={items => changeDraft(composerId, { items })}
+            disabled={Boolean(job) || loading}
+            reportError={message => setError(message ? { scope: active, message } : null)} />
+        </div>
+      </form>
+    </StudioPanel>
+  )
+
+  const resultCard = (
+    <StudioPanel
+      as="section"
+      col={2}
+      title={result ? 'Промпт · ' + chat.title : 'Промпт'}
+      headingLevel={result ? 'h1' : 'h2'}
+      titleRef={result ? workspaceTitle : undefined}
+      titleTabIndex={result ? -1 : undefined}
+      titleId="result-heading"
+      badge={result ? `v${results.indexOf(result) + 1} · ${results.length} верс.` : undefined}
+      className="studio-output panel result"
+      aria-labelledby="result-heading"
+      aria-busy={loading}
+    >
+      {result ? <div className="panel-body result-body">
+        <div className="result-toolbar">
+          <label className="version"><span>Версия</span>
+            <select disabled={Boolean(job)||error?.code==='REVIEW_CONFLICT'} value={result.id} onChange={event => switchVersion(event.target.value)}>{results.map((item, index) => <option key={item.id} value={item.id}>v{index + 1}.{item.revision}{item.baseMessageId ? ' ← v' + (results.findIndex(r=>r.id===item.baseMessageId)+1) : ''}{item.branch ? ' · копия' : ''}</option>)}</select>
+          </label>
+          <div className="languages studio-segments" role="group" aria-label="Язык промпта">
+            <button type="button" aria-pressed={lang === 'en'} disabled={Boolean(job)} onClick={() => switchLanguage('en')}>EN</button>
+            <button type="button" aria-pressed={lang === 'ru'} disabled={Boolean(job)} onClick={() => switchLanguage('ru')}>RU</button>
+          </div>
+        </div>
+        <div className="version-state"><span role="status">{dirty ? blank ? 'Введите текст для сохранения' : error ? 'Не сохранено' : 'Сохранение…' : 'Сохранено'}</span>
+          {dirty && error && !['EDIT_CONFLICT','REVIEW_CONFLICT'].includes(error.code) && <button onClick={()=>setError(null)}>Повторить</button>}
+          <button type="button" disabled={dirty||Boolean(job)} title="Продолжить с копии, сохранив оригинал" onClick={branch}>Новая версия из v{results.indexOf(result)+1}</button>
+        </div>
+        {result.translationStale && <p className="stale" role="status">Перевод устарел.</p>}
+        <textarea className="prompt-text" aria-label={lang === 'en' ? 'Промпт на английском' : 'Промпт на русском'}
+          lang={lang} maxLength={50_000} value={value} readOnly={Boolean(job)} onChange={event => changePrompt(event.target.value)} />
+        <div className="result-actions" role="group" aria-label="Действия с промптом">
+          <button type="button" disabled={dirty||Boolean(job)||!value.trim()} onClick={()=>run('Открываем AI Studio…',()=>studio.create({chat:active,message:result.id,revision,lang}))}>AI Studio ↗</button>
+          <button className="quiet" type="button" disabled={!value} onClick={copyPrompt}>
+            <Icon name="copy" /> <span className="copy-label">{copied ? 'Скопировано' : 'Копировать'}</span>
+          </button>
+
+        </div>
+        <div className="result-actions secondary-actions">
+          <Refinement key={'refinement-' + editId} api={studioFeatures} chatId={active} base={result}
+            references={result.references.map(({ id, role }) => ({
+              id, role, name: chat.references.find(item => item.id === id)?.name ?? id,
+            }))}
+            versionLabel={'Промпт ' + (results.indexOf(result) + 1)}
+            disabled={!authorized || dirty || Boolean(job)} run={run} onApplied={acceptRefinement} />
+          <PackageTransfer key={'package-' + editId} api={studioFeatures} chatId={active} messageId={result.id}
+            disabled={Boolean(job)} dirty={dirty} canTranslate={authorized} run={run}
+            beforeInspect={saveForTransfer} onTranslate={translateForTransfer} onDownload={downloadPackage} />
+        </div>
+        {dirty && <p className="generate-hint">Сохраните изменения, чтобы уточнить эту версию.</p>}
+        <PromptSources result={result} messages={chat.messages} />
+        {result.assumptionsRu?.length > 0 && <details><summary>Что добавила модель</summary><ul>{result.assumptionsRu.map((item, index) =>
+          <li key={index}>{item}</li>)}</ul></details>}
+      </div> : <EmptyPrompt loading={loading} busy={Boolean(job)} showArt={preferences.settings.art === 'on'} />}
+    </StudioPanel>
+  )
+
+  return <>
+    <AppSidebar
+      screen={screen}
+      setScreen={next=>{studio.select(null); setScreen(next)}}
+      preferences={preferences}
+      health={health}
+      checkHealth={checkHealth}
+      summaries={summaries}
+      active={active}
+      busy={Boolean(job)}
+      loading={loading}
+      error={!error?.scope ? error?.message : undefined}
+      listError={listError}
+      retry={initialize}
+      hasDraft={hasDraft}
+      open={open}
+      manage={manage}
+      remove={remove}
+      exportChat={exportChat}
+      create={create}
+    />
+
+    <SidebarInset>
+      <div className="studio-body">
+        {screen==='editor' && <GenerationTabs studio={studio} back={()=>studio.select(null)}/>}
+        {screen==='editor' && studio.tab && <Generation key={studio.tab.id} studio={studio} duplicate={()=>studio.create({copy:studio.tab.id})}/>}
+        {screen === 'settings' && <main className="studio-subpage studio-settings-page">
+          <Settings
+            preferences={preferences}
+            health={health}
+            checkHealth={checkHealth}
+            openChats={openChatsFromSettings}
+            sidebarTrigger={<SidebarTrigger />}
+          />
+        </main>}
+
+        <main hidden={screen !== 'editor'||Boolean(studio.tab)} className="studio-main" data-has-result={Boolean(result)}>
           <div className="feedback" aria-live="polite">{job || (loading ? 'Восстанавливаем историю…' : notice)}</div>
           {visibleError && <div className="error" role="alert">{error.message}{!error.scope && summaries.length === 0 &&
-            <button onClick={() => { void initialize(); void checkHealth() }}>Обновить историю</button>}
-            {error.code === 'EDIT_CONFLICT' && <button disabled={Boolean(job)} onClick={recoverConflict}>Загрузить актуальную версию</button>}
+            <button type="button" onClick={() => { void initialize(); void checkHealth() }}>Обновить историю</button>}
+            {error.code === 'EDIT_CONFLICT' && <button type="button" disabled={Boolean(job)} onClick={recoverConflict}>Загрузить актуальную версию</button>}
             {error.code === 'REVIEW_CONFLICT' && <>
               <details><summary>Актуальные тексты на сервере</summary><p lang="en">{result.promptEn}</p><p lang="ru">{result.promptRu}</p></details>
-              <button onClick={rebaseEdits}>Оставить правки</button>
-              <button onClick={() => { clearEdits(); setError(null) }}>Сбросить правки</button>
+              <button type="button" onClick={rebaseEdits}>Оставить правки</button>
+              <button type="button" onClick={() => { clearEdits(); setError(null) }}>Сбросить правки</button>
             </>}
           </div>}
-          <form className="panel composer" aria-busy={loading} onSubmit={generate}>
-            <div className="panel-body">
-              <label className="sr-only" htmlFor="brief">Идея для кадра</label>
-              <textarea ref={briefInput} id="brief" placeholder="Опишите сцену, свет или настроение…" value={draft.brief}
-                disabled={Boolean(job) || loading} maxLength={30_000} onChange={event => changeDraft(composerId, { brief: event.target.value })} />
-              <div className="composer-references">
-                <References key={composerId} items={draft.items} change={items => changeDraft(composerId, { items })}
-                  disabled={Boolean(job) || loading} reportError={message => setError(message ? { scope: active, message } : null)} />
-              </div>
-              <button className="primary generate" aria-describedby={generateHintId}
-                disabled={!authorized || !draft.brief.trim() || Boolean(job) || loading}>
-                {failedGeneration[active] ? 'Повторить генерацию' : 'Собрать промпт'} <Icon name="arrow" />
-              </button>
-              <p className="generate-hint" id={generateHintId}>
-                {loading ? 'Загружаем чат…' : job ? '' : !health ? 'Проверяем подключение Codex…' :
-                  !authorized ? 'Для сборки промпта нужен Codex.' : ''}
-              </p>
-            </div>
-          </form>
-        </div>
-        {!result && <div className="studio-art" aria-hidden="true"><span /></div>}
+
+          <div className="studio-grid">
+            {composerCard}
+            {resultCard}
+
+            {chat?.messages.length > 0 && <StudioPanel as="section" col={4} title="История запросов" className="studio-history-card" aria-label="История запросов">
+              <details className="history">
+                <summary>Показать историю ({chat.messages.filter(message => message.role === 'user').length})</summary>
+                <ol>{chat.messages.filter(message => message.role === 'user').map(message =>
+                  <li key={message.id}><time dateTime={message.createdAt}>{date.format(new Date(message.createdAt))}</time><p>{message.text}</p></li>)}</ol>
+              </details>
+            </StudioPanel>}
+          </div>
+        </main>
       </div>
-      {chat?.messages.length > 0 && <details className="history">
-        <summary>История запросов</summary>
-        <ol>{chat.messages.filter(message => message.role === 'user').map(message =>
-          <li key={message.id}><time dateTime={message.createdAt}>{date.format(new Date(message.createdAt))}</time><p>{message.text}</p></li>)}</ol>
-      </details>}
-    </main>
-    </div>
-  </div>
+    </SidebarInset>
+
+    {confirmDialog && <Confirmation title={confirmDialog.title} action={confirmDialog.action}
+      onCancel={() => settleConfirmation(false)} onConfirm={() => settleConfirmation(true)}>
+      {confirmDialog.message}
+    </Confirmation>}
+  </>
+}
+
+export function App() {
+  return (
+    <SidebarProvider defaultOpen={true} width="264px">
+      <StudioApp />
+    </SidebarProvider>
+  )
 }

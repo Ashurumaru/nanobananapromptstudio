@@ -32,6 +32,8 @@ const chatPath = id => '/chats/' + encodeURIComponent(id)
 const messagePath = (id, message) => chatPath(id) + '/messages/' + encodeURIComponent(message)
 
 export const api = {
+  branch: (id,message,revision)=>request(messagePath(id,message)+'/branch',json('POST',{revision})),
+  ai: (path='',data)=>request('/ai'+path,data?json('POST',data):{}),
   health: () => request('/health'),
   chats: (query = '') => request('/chats?' + new URLSearchParams({ q: query })),
   chat: id => request(chatPath(id)),

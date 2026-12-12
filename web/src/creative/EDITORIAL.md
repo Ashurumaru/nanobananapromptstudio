@@ -1,7 +1,5 @@
-# Оформление редактора
+# Оформление Nano Banana Prompt Studio
 
-- `document.documentElement.dataset.studioTheme` принимает `reference`, `light` и `dark`. Если атрибут отсутствует, применяется `reference`.
-- `document.documentElement.dataset.studioArt` принимает `on` и `off`. Если атрибут отсутствует, применяется `on`. Режим `off` скрывает иллюстрацию и освобождает её место. Пользовательские референсы остаются в брифе.
-- Кнопку настроек можно разместить в `.studio-nav-actions` внутри боковой панели. На узких экранах контейнер занимает всю ширину, а история открывается кнопкой «Чаты».
-- Общие цвета и шрифты объявлены в `editorial.css` как переменные `--studio-*`. Правила фокуса и адаптивной истории подключаются из `ux-review.css`.
-
+- `document.documentElement.dataset.studioTheme` принимает `reference` / `light` (`Paper (Светлая)`) и `dark` (`Ink (Тёмная)`).
+- `document.documentElement.dataset.studioArt` принимает `on` и `off`. Режим `off` скрывает иллюстрацию в пустом состоянии.
+- Токены палитры (`#f6f5f3` Paper, `#ebe9e5` Paper 2, `#121110` Ink, `#57534e` Stone, `#8f877c` Muted, `#c21725` Red 600, `#f05653` Red 400) и шрифты (`Dela Gothic One`, `Golos Text`, `IBM Plex Mono`) объявлены в `web/src/styles/tokens.css`, `studio.css` и `workspace.css`.

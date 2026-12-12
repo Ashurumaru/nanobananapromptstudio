@@ -1,8 +1,9 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { Icon } from '../creative/Icon'
 import { StudioDialog } from '../creative/StudioDialog'
 
 export function PackageTransfer({ api, chatId, messageId, disabled, dirty, run, canTranslate, beforeInspect, onTranslate, onDownload }) {
+  const opener = useRef(null)
   const [inspection, setInspection] = useState(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -34,31 +35,39 @@ export function PackageTransfer({ api, chatId, messageId, disabled, dirty, run, 
   }
 
   const blocked = disabled || pending
-  return <section aria-label="Пакет для переноса">
-    <button type="button" disabled={blocked} onClick={() => transfer('inspect')}>
+  return <>
+    <button ref={opener} className="quiet" type="button" disabled={blocked} onClick={() => transfer('inspect')}>
       <Icon name="download" />
-      {pending ? 'Проверяем пакет…' : dirty ? 'Сохранить и скачать ZIP' : 'Скачать ZIP'}
+      <span>{pending ? 'Проверяем пакет…' : dirty ? 'Сохранить и скачать ZIP' : 'Скачать ZIP'}</span>
     </button>
-    {inspection && <StudioDialog title="Пакет ZIP" onCancel={() => { if (!pending) setInspection(null) }}>
-      {inspection.references.length > 0 && <ol aria-label="Порядок загрузки референсов">
-        {inspection.references.map(({ id, name, role }) => <li key={id}>{name} — {role || 'роль не задана'}</li>)}
-      </ol>}
-      {inspection.missing.length > 0 && <p role="alert">
+    {inspection && <StudioDialog title="Пакет ZIP" returnFocus={opener} onCancel={() => { if (!pending) setInspection(null) }}>
+      {inspection.references.length > 0 && <div className="studio-panel">
+        <ol aria-label="Порядок загрузки референсов">
+          {inspection.references.map(({ id, name, role }) => <li key={id}>{name} — {role || 'роль не задана'}</li>)}
+        </ol>
+      </div>}
+      {inspection.missing.length > 0 && <p className="error" role="alert">
         Нет исходников: {inspection.missing.map(({ number, name }) => '№' + number + ' «' + name + '»').join(', ')}
       </p>}
-      {inspection.translationStale && <>
-        <p role="status">{inspection.sourceLang === 'ru' ? 'Английский' : 'Русский'} перевод устарел.</p>
-      </>}
-      {error && <p role="alert">{error}</p>}
+      {inspection.translationStale && <p className="stale" role="status">
+        {inspection.sourceLang === 'ru' ? 'Английский' : 'Русский'} перевод устарел.
+      </p>}
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="studio-controls">
-        <button type="button" autoFocus disabled={blocked} onClick={() => setInspection(null)}>Закрыть</button>
+        <button className="quiet" type="button" autoFocus disabled={blocked} onClick={() => setInspection(null)}>Закрыть</button>
         {inspection.translationStale && <>
-        <button type="button" disabled={blocked || !canTranslate} onClick={() => transfer('translate')}>Обновить перевод</button>
-        <button type="button" className="primary" disabled={blocked || inspection.missing.length > 0}
-          onClick={() => transfer('confirm')}>Скачать с устаревшим переводом</button>
+          <button type="button" disabled={blocked || !canTranslate} onClick={() => transfer('translate')}>Обновить перевод</button>
+          <button type="button" className="studio-btn-primary primary" disabled={blocked || inspection.missing.length > 0}
+            onClick={() => transfer('confirm')}>Скачать с устаревшим переводом</button>
         </>}
       </div>
     </StudioDialog>}
-    {error && !inspection && <p role="alert">{error}</p>}
-  </section>
+    {error && !inspection && <StudioDialog title="Пакет ZIP" returnFocus={opener} onCancel={() => { if (!pending) setError('') }}>
+      <p className="error" role="alert">{error}</p>
+      <div className="studio-controls">
+        <button className="quiet" type="button" autoFocus disabled={blocked} onClick={() => setError('')}>Закрыть</button>
+        <button className="studio-btn-primary primary" type="button" disabled={blocked} onClick={() => transfer('inspect')}>Повторить</button>
+      </div>
+    </StudioDialog>}
+  </>
 }

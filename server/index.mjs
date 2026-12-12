@@ -10,6 +10,9 @@ import * as engine from '../prompt-engine/index.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const hostname = '127.0.0.1';
 const port = Number(process.env.STUDIO_PORT ?? 4318);
+const coreManaged = process.platform === 'win32' && port === 4319
+  && process.env.MOSAIC_TASK_ID === 'plugin-nano-banana'
+  && Boolean(process.env.MOSAIC_TASK_DIR) && !process.env.STUDIO_DATA_DIR;
 
 function prepareDataDirectory() {
   if (process.env.STUDIO_DATA_DIR) {
@@ -37,11 +40,14 @@ async function launch() {
   }
 
   process.env.NODE_ENV = 'production';
+  if (coreManaged && existsSync(resolve(root, 'dist/ashura-core-next/BUILD_ID'))) {
+    process.env.NANO_BANANA_CORE_BUILD = '1';
+  }
   const frontend = next({ dev: false, dir: root, hostname, port });
   await frontend.prepare();
 
   const store = openStore(prepareDataDirectory());
-  const app = createApp({ store, codex: createCodex(), engine, render: frontend.getRequestHandler() });
+  const app = createApp({ store, codex: createCodex(), engine, render: frontend.getRequestHandler(), coreManaged });
   const server = app.listen(port, hostname, () => console.log(`http://${hostname}:${port}`));
   server.once('error', error => {
     store.close();
