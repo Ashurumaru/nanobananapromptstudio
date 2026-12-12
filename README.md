@@ -14,7 +14,9 @@ npm.cmd run build
 npm.cmd start
 ```
 
-Откройте http://127.0.0.1:4318. Production-сервер Next.js и API работают в одном процессе на loopback. Для кандидата на отдельном порту задайте в PowerShell `$env:STUDIO_PORT` и `$env:STUDIO_DATA_DIR` перед запуском.
+Откройте http://127.0.0.1:4318. Vite собирает интерфейс в `web/dist`. Express отдаёт статические файлы и API в одном процессе. Для кандидата на отдельном порту задайте в PowerShell `$env:STUDIO_PORT` и `$env:STUDIO_DATA_DIR` перед запуском.
+
+Для ASHURA CORE задайте `$env:NANO_BANANA_CORE_BUILD = '1'` перед `npm.cmd run build`. Vite очищает каталог `dist/ashura-core` при сборке, поэтому для проверки работающей установки используйте отдельную копию проекта. Управляемый процесс CORE на порту 4319 выбирает этот каталог автоматически. Путь можно переопределить через `STUDIO_STATIC_DIR`.
 
 Сервер ищет `codex.exe` в PATH и в установленных Orca версиях Codex CLI. Для явного выбора укажите путь к исполняемому файлу перед запуском:
 

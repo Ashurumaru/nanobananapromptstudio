@@ -35,8 +35,8 @@ function prepareDataDirectory() {
 
 function staticDirectory() {
   if (process.env.STUDIO_STATIC_DIR) return resolve(process.env.STUDIO_STATIC_DIR);
-  if (process.env.NANO_BANANA_CORE_BUILD === '1') return resolve(root, 'dist/ashura-core-next');
-  return resolve(root, 'dist/web-next');
+  if (coreManaged || process.env.NANO_BANANA_CORE_BUILD === '1') return resolve(root, 'dist/ashura-core');
+  return resolve(root, 'web/dist');
 }
 
 async function launch() {
@@ -45,10 +45,6 @@ async function launch() {
   }
 
   process.env.NODE_ENV = 'production';
-  if (coreManaged && !process.env.NANO_BANANA_CORE_BUILD
-      && existsSync(resolve(root, 'dist/ashura-core-next/index.html'))) {
-    process.env.NANO_BANANA_CORE_BUILD = '1';
-  }
   const staticDir = staticDirectory();
   if (!existsSync(resolve(staticDir, 'index.html'))) {
     console.warn(`Static files are missing in ${staticDir}. Run the build before starting the server.`);
