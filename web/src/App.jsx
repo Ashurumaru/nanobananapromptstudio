@@ -963,7 +963,37 @@ function StudioApp() {
   </>
 }
 
+function useEmbedIntegration() {
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('embed') !== 'mosaic-nano-banana') return
+    const localOrigin = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i
+    if (!localOrigin.test(window.location.origin)) return
+    const channel = 'mosaic-nano-banana'
+    const trusted = origin => origin === window.location.origin || origin === 'http://tauri.localhost' || localOrigin.test(origin)
+    const sendReady = () => window.parent?.postMessage({ channel, type: 'studio:ready' }, '*')
+    const onMessage = event => {
+      if (!trusted(event.origin) || event.data?.channel !== channel || event.data.type !== 'host:theme') return
+      const color = event.data.primaryColor
+      if (typeof color === 'string' && color.length <= 64 && CSS.supports?.('color', color)) {
+        document.documentElement.style.setProperty('--mosaic-accent', color)
+      }
+      if (event.data.theme === 'ink' || event.data.theme === 'paper') {
+        document.documentElement.dataset.mosaicTheme = event.data.theme
+      }
+    }
+    window.addEventListener('message', onMessage)
+    window.addEventListener('load', sendReady)
+    sendReady()
+    return () => {
+      window.removeEventListener('message', onMessage)
+      window.removeEventListener('load', sendReady)
+    }
+  }, [])
+}
+
 export function App() {
+  useEmbedIntegration()
   return (
     <SidebarProvider defaultOpen={true} width="264px">
       <StudioApp />

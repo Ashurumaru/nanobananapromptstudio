@@ -1,7 +1,6 @@
 ﻿import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { existsSync, mkdirSync, copyFileSync } from 'node:fs';
-import next from 'next';
 import { createApp } from './app.mjs';
 import { openStore } from './store.mjs';
 import { createCodex } from './codex.mjs';
@@ -34,20 +33,29 @@ function prepareDataDirectory() {
   return resolve(root, '.local-data');
 }
 
+function staticDirectory() {
+  if (process.env.STUDIO_STATIC_DIR) return resolve(process.env.STUDIO_STATIC_DIR);
+  if (process.env.NANO_BANANA_CORE_BUILD === '1') return resolve(root, 'dist/ashura-core-next');
+  return resolve(root, 'dist/web-next');
+}
+
 async function launch() {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('STUDIO_PORT must be an integer between 1 and 65535.');
   }
 
   process.env.NODE_ENV = 'production';
-  if (coreManaged && existsSync(resolve(root, 'dist/ashura-core-next/BUILD_ID'))) {
+  if (coreManaged && !process.env.NANO_BANANA_CORE_BUILD
+      && existsSync(resolve(root, 'dist/ashura-core-next/index.html'))) {
     process.env.NANO_BANANA_CORE_BUILD = '1';
   }
-  const frontend = next({ dev: false, dir: root, hostname, port });
-  await frontend.prepare();
+  const staticDir = staticDirectory();
+  if (!existsSync(resolve(staticDir, 'index.html'))) {
+    console.warn(`Static files are missing in ${staticDir}. Run the build before starting the server.`);
+  }
 
   const store = openStore(prepareDataDirectory());
-  const app = createApp({ store, codex: createCodex(), engine, render: frontend.getRequestHandler(), coreManaged });
+  const app = createApp({ store, codex: createCodex(), engine, staticDir, coreManaged });
   const server = app.listen(port, hostname, () => console.log(`http://${hostname}:${port}`));
   server.once('error', error => {
     store.close();

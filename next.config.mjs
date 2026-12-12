@@ -1,5 +1,7 @@
 ﻿export default {
-  distDir: process.env.NANO_BANANA_CORE_BUILD === '1' ? 'dist/ashura-core-next' : '.next',
+  output: 'export',
+  distDir: '.next',
+  images: { unoptimized: true },
   poweredByHeader: false,
   devIndicators: false,
 }

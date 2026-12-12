@@ -5,6 +5,7 @@ import { Writable } from 'node:stream';
 import multer from 'multer';
 import sharp from 'sharp';
 import { createHash, randomUUID } from 'node:crypto';
+import { join, resolve } from 'node:path';
 import { buildPackage, createRefinements, inspectPackage, StudioFeatureError } from './studio-features.mjs';
 import { registerPreferences } from './preferences.mjs';
 
@@ -160,7 +161,7 @@ const validPrompt = value => typeof value === 'string' && value.trim().length > 
 const validGeneration = result => result && validPrompt(result.promptEn) && validPrompt(result.promptRu)
   && Array.isArray(result.assumptionsRu) && result.assumptionsRu.every(value => typeof value === 'string');
 
-export function createApp({ store, codex, engine, render, driver, coreManaged = false }) {
+export function createApp({ store, codex, engine, staticDir, driver, coreManaged = false }) {
   const app = express();
   app.disable('x-powered-by');
   app.use('/api', (req, res, next) => {
@@ -438,7 +439,22 @@ export function createApp({ store, codex, engine, render, driver, coreManaged = 
   });
 
   app.use('/api', () => missing('Маршрут не найден.'));
-  if (render) app.use((req, res) => render(req, res));
+  if (staticDir) {
+    const staticRoot = resolve(staticDir);
+    app.use(express.static(staticRoot, {
+      index: false,
+      etag: true,
+      setHeaders(res, filePath) {
+        const hashed = /[\\/](assets|_next[\\/]static)[\\/]/i.test(filePath);
+        res.setHeader('Cache-Control', hashed ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    }));
+    // The studio is a single-page app: deep links and the CORE embed URL return index.html.
+    app.use((req, res, next) => {
+      if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.includes('.')) return next();
+      res.sendFile(join(staticRoot, 'index.html'), error => { if (error) next(error); });
+    });
+  }
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     if (error instanceof ApiError || error instanceof StudioFeatureError) {
