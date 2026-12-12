@@ -1,4 +1,4 @@
-﻿import React,{useEffect,useRef,useState} from 'react'
+import React,{useEffect,useRef,useState} from 'react'
 import {SidebarTrigger} from './ui/Sidebar'
 import {api} from './api'
 
@@ -58,6 +58,9 @@ export function Generation({studio,duplicate}){
   const changed=t.settings.some((f,i)=>f.value!==values[i])
   const working=busy(t)
   const modelChanged=t.settings.length>0&&values[0]!==t.detectedModel
+  const refs=t.settings[0]?.references
+  const unsupported=t.refs.length>0&&(!refs?.limits||t.refs.length>refs.max||
+    t.refs.some(r=>t.refs.filter(x=>x.mimeType===r.mimeType).length>(refs.limits[r.mimeType]??0)))
   const pendingEdit=useRef(null)
   pendingEdit.current=changed&&!working&&!waiting?()=>act('edit'):null
   useEffect(()=>()=>{pendingEdit.current?.()},[])
@@ -90,7 +93,7 @@ export function Generation({studio,duplicate}){
     return <label key={f.label}>{f.label}{f.disabled?' · недоступно':''}
       {f.kind==='select'||f.kind==='check'?<select {...props}>
         {[...new Set(f.kind==='check'?['true','false']:[f.value,...f.options])].map(v=><option key={v} value={v}>{v==='true'?'Вкл.':v==='false'?'Выкл.':v}</option>)}
-      </select>:<input {...props} type={f.kind}/>}
+      </select>:f.label==='System instructions'?<textarea {...props} rows={4}/>:<input {...props} type={f.kind}/>}
     </label>
   }
   return <main className="ai-page">
@@ -103,16 +106,17 @@ export function Generation({studio,duplicate}){
         <button disabled={working||waiting} onClick={()=>act('close')}>Удалить вкладку</button>
       </div>
       <h2>Настройки</h2>
-      <p>Откройте обычный Chrome и войдите в AI Studio. Обновление настроек и запуск открывают отдельные окна Nano Banana Pro. Не переключайте вкладки в этих окнах. Нужна запущенная Orca для Windows.</p>
-      {t.refs.length>0&&<p role="alert">Chrome пока не подтверждает загрузку референсов. Отправка отключена.</p>}
+      <p>Откройте AI Studio в отдельном окне Chrome с одной вкладкой чата. Orca для Windows создаст окна Nano Banana Pro и может вывести их на передний план. Не переключайте вкладки до завершения.</p>
+      {unsupported&&<p role="alert">{refs?.limits?'Поддерживается до двух PNG, одного JPEG и одного WebP.':'Обновите настройки для проверки поддержки референсов.'}</p>}
       {studio.pausedUntil>Date.now()&&<p role="status">Лимит Google. Пауза до {new Date(studio.pausedUntil).toLocaleString('ru')}.</p>}
       <div className="ai-actions">
         <button disabled={waiting||working||changed} onClick={()=>act('discover')}>Обновить настройки</button>
       </div>
       {t.settings.map(field)}
+      {t.settings[0]?.unsupportedModels?.length>0&&<details><summary>Другие модели в AI Studio · запуск недоступен</summary><p>{t.settings[0].unsupportedModels.join(", ")}</p></details>}
       {modelChanged&&<p role="status">Обновите настройки для выбранной модели.</p>}
       <div className="ai-actions">
-        <button className="ai-primary" disabled={waiting||working||changed||t.refs.length>0||modelChanged||!t.settings.length} onClick={()=>act('run')}>
+        <button className="ai-primary" disabled={waiting||working||changed||unsupported||modelChanged||!t.settings.length} onClick={()=>act('run')}>
           {changed?'Сохранение…':t.jobs.some(j=>j.mode==='run')?'Повторить':'Запустить'}</button>
         {working&&<button disabled={waiting} onClick={()=>act('cancel')}>Отменить</button>}
       </div>
@@ -121,8 +125,8 @@ export function Generation({studio,duplicate}){
     <section><h2>Результаты</h2><p>Одновременно выполняется до {studio.limit} задач. JPEG сохраняется в папке Downloads и в этой вкладке.</p>
       {t.jobs.map(j=><article key={j.id}>
         <strong role="status">{j.testDriver && 'Тестовый драйвер · '}{j.mode==='run'?'Генерация':'Настройки'} · {states[j.state]}</strong>
-        <p>{new Date(j.at).toLocaleString('ru')} · {j.id.slice(0,8)}</p>
-        {j.events?.length>0&&<details><summary>Журнал задания</summary>{j.events.map((event,i)=><div key={i}>{new Date(event.at).toLocaleTimeString('ru')} · {event.step} · {event.control||event.expected||event.errorClass||event.result} {event.duration!=null&&event.duration+' мс'}</div>)}</details>}
+        <p>{new Date(j.at).toLocaleString('ru')} · {j.id.slice(0,8)}{j.binding?.window && ` · Chrome #${j.binding.window}`}</p>
+        {j.events?.length>0&&<details><summary>Журнал задания</summary>{j.events.map((event,i)=><div key={i}>{new Date(event.at).toLocaleTimeString('ru')} · {event.step} · {[event.control,event.expected,event.errorClass,event.result,event.attempt>1&&'попытка '+event.attempt,event.retry&&'повтор проверки'].filter(Boolean).join(' · ')} {event.duration!=null&&event.duration+' мс'}</div>)}</details>}
         {j.error&&<p role="alert">{j.error} {j.sent&&'Запрос мог быть принят Google. Проверьте историю перед повтором.'}</p>}
         {j.mode==='run'&&<details><summary>Параметры запуска</summary>{j.settings.map(f=><p key={f.label}>{f.label} — {f.value}</p>)}</details>}
         {j.images?.map(src=><a href={src} key={src} download><img src={src} alt="Скачать результат"/></a>)}{j.message}
